@@ -351,6 +351,9 @@ export function MifaDesigner() {
     try {
       const refreshed = applyShippedUpdates(next, readShippedRevisions(window.localStorage.getItem(SHIPPED_KEY)));
       next = refreshed.archive;
+      // Save the sheet before the revision. In development this effect runs twice,
+      // and the second pass has to read the updated library rather than the old one.
+      window.localStorage.setItem(ARCHIVE_KEY, JSON.stringify(next));
       window.localStorage.setItem(SHIPPED_KEY, JSON.stringify(refreshed.seen));
     } catch {
       /* keep the library that is already open */
