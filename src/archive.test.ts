@@ -38,6 +38,7 @@ describe("MIFA folders and versions", () => {
     const melfi = kragujevac.mifas[1].document;
     expect(melfi.marks?.some((mark) => mark.name === "NOLA")).toBe(true);
     expect(melfi.marks?.some((mark) => mark.name === "SIT WAREHOUSE (MAF + MEP)")).toBe(true);
+    expect(melfi.fixed?.["mark-1nh6ba"]).toBe(true);
     expect(melfi.marks).toHaveLength(84);
     const stale = publishedLibrary();
     const previous = stale.folders[1].mifas[1];

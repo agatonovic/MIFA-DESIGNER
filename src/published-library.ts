@@ -417,7 +417,7 @@ const PUBLISHED_ARCHIVE = {
                 "symbol": "rectangle",
                 "x": 1160,
                 "y": 88,
-                "width": 976,
+                "width": 952,
                 "height": 680,
                 "artwork": "process-supplier"
               },
@@ -809,7 +809,7 @@ const PUBLISHED_ARCHIVE = {
                 "name": "transfert by Truck",
                 "symbol": "rectangle",
                 "x": 1200,
-                "y": 274,
+                "y": 255,
                 "width": 80,
                 "height": 28,
                 "artwork": "materials-truck-transfer",
@@ -820,7 +820,7 @@ const PUBLISHED_ARCHIVE = {
                 "name": "Controlled inventory: Big COntainers empty",
                 "symbol": "rectangle",
                 "x": 1368,
-                "y": 276,
+                "y": 257,
                 "width": 56,
                 "height": 26,
                 "artwork": "inventories-controlled-inventory-big-containers-empty",
@@ -831,7 +831,7 @@ const PUBLISHED_ARCHIVE = {
                 "name": "Small Boxes (Pallet) full",
                 "symbol": "rectangle",
                 "x": 1400,
-                "y": 284,
+                "y": 262,
                 "width": 20,
                 "height": 19,
                 "artwork": "inventories-small-boxes-pallet-full"
@@ -841,7 +841,7 @@ const PUBLISHED_ARCHIVE = {
                 "name": "Small Boxes (Pallet) full",
                 "symbol": "rectangle",
                 "x": 1400,
-                "y": 253,
+                "y": 234,
                 "width": 20,
                 "height": 19,
                 "artwork": "inventories-small-boxes-pallet-full"
@@ -851,7 +851,7 @@ const PUBLISHED_ARCHIVE = {
                 "name": "Small Boxes (Pallet) full",
                 "symbol": "rectangle",
                 "x": 1373,
-                "y": 253,
+                "y": 234,
                 "width": 20,
                 "height": 19,
                 "artwork": "inventories-small-boxes-pallet-full"
@@ -861,7 +861,7 @@ const PUBLISHED_ARCHIVE = {
                 "name": "Controlled inventory: Big COntainers empty",
                 "symbol": "rectangle",
                 "x": 1368,
-                "y": 250,
+                "y": 231,
                 "width": 56,
                 "height": 26,
                 "artwork": "inventories-controlled-inventory-big-containers-empty",
@@ -872,7 +872,7 @@ const PUBLISHED_ARCHIVE = {
                 "name": "Visual Information Flow",
                 "symbol": "rectangle",
                 "x": 1312,
-                "y": 208,
+                "y": 189,
                 "width": 32,
                 "height": 11,
                 "artwork": "information-visual-information-flow"
@@ -882,7 +882,7 @@ const PUBLISHED_ARCHIVE = {
                 "name": "man-handled transfert",
                 "symbol": "rectangle",
                 "x": 1296,
-                "y": 224,
+                "y": 205,
                 "width": 16,
                 "height": 24,
                 "artwork": "materials-man-transfer"
@@ -892,7 +892,7 @@ const PUBLISHED_ARCHIVE = {
                 "name": "Small Boxes delivered by Forklift full",
                 "symbol": "rectangle",
                 "x": 1289,
-                "y": 257,
+                "y": 238,
                 "width": 58,
                 "height": 23,
                 "artwork": "materials-forklift-sb-full"
@@ -902,7 +902,7 @@ const PUBLISHED_ARCHIVE = {
                 "name": "Small Boxes (Pallet) full",
                 "symbol": "rectangle",
                 "x": 1572,
-                "y": 339,
+                "y": 320,
                 "width": 20,
                 "height": 19,
                 "artwork": "inventories-small-boxes-pallet-full"
@@ -912,7 +912,7 @@ const PUBLISHED_ARCHIVE = {
                 "name": "Small Boxes (Pallet) full",
                 "symbol": "rectangle",
                 "x": 1521,
-                "y": 339,
+                "y": 320,
                 "width": 20,
                 "height": 19,
                 "artwork": "inventories-small-boxes-pallet-full"
@@ -922,7 +922,7 @@ const PUBLISHED_ARCHIVE = {
                 "name": "",
                 "symbol": "rectangle",
                 "x": 1512,
-                "y": 288,
+                "y": 269,
                 "width": 88,
                 "height": 80,
                 "shape": "rectangle"
@@ -932,7 +932,7 @@ const PUBLISHED_ARCHIVE = {
                 "name": "man-handled transfert",
                 "symbol": "rectangle",
                 "x": 1548,
-                "y": 312,
+                "y": 293,
                 "width": 16,
                 "height": 24,
                 "artwork": "materials-man-transfer"
@@ -942,7 +942,7 @@ const PUBLISHED_ARCHIVE = {
                 "name": "REPACKING",
                 "symbol": "rectangle",
                 "x": 1530,
-                "y": 288,
+                "y": 269,
                 "width": 53,
                 "height": 11,
                 "shape": "text",
@@ -953,7 +953,7 @@ const PUBLISHED_ARCHIVE = {
                 "name": "Small Boxes delivered by Forklift full",
                 "symbol": "rectangle",
                 "x": 1432,
-                "y": 277,
+                "y": 258,
                 "width": 58,
                 "height": 23,
                 "artwork": "materials-forklift-sb-full"
@@ -963,7 +963,7 @@ const PUBLISHED_ARCHIVE = {
                 "name": "",
                 "symbol": "rectangle",
                 "x": 1648,
-                "y": 200,
+                "y": 181,
                 "width": 88,
                 "height": 128,
                 "shape": "rectangle"
@@ -973,7 +973,7 @@ const PUBLISHED_ARCHIVE = {
                 "name": "STOCK SB",
                 "symbol": "rectangle",
                 "x": 1672,
-                "y": 200,
+                "y": 181,
                 "width": 47,
                 "height": 11,
                 "shape": "text",
@@ -984,7 +984,7 @@ const PUBLISHED_ARCHIVE = {
                 "name": "Small Boxes (Pallet) full",
                 "symbol": "rectangle",
                 "x": 1659,
-                "y": 224,
+                "y": 205,
                 "width": 20,
                 "height": 19,
                 "artwork": "inventories-small-boxes-pallet-full"
@@ -994,7 +994,7 @@ const PUBLISHED_ARCHIVE = {
                 "name": "Small Boxes (Pallet) full",
                 "symbol": "rectangle",
                 "x": 1683,
-                "y": 224,
+                "y": 205,
                 "width": 20,
                 "height": 19,
                 "artwork": "inventories-small-boxes-pallet-full"
@@ -1004,7 +1004,7 @@ const PUBLISHED_ARCHIVE = {
                 "name": "Small Boxes (Pallet) full",
                 "symbol": "rectangle",
                 "x": 1707,
-                "y": 224,
+                "y": 205,
                 "width": 20,
                 "height": 19,
                 "artwork": "inventories-small-boxes-pallet-full"
@@ -1014,7 +1014,7 @@ const PUBLISHED_ARCHIVE = {
                 "name": "Small Boxes (Pallet) full",
                 "symbol": "rectangle",
                 "x": 1707,
-                "y": 248,
+                "y": 229,
                 "width": 20,
                 "height": 19,
                 "artwork": "inventories-small-boxes-pallet-full"
@@ -1024,7 +1024,7 @@ const PUBLISHED_ARCHIVE = {
                 "name": "Small Boxes (Pallet) full",
                 "symbol": "rectangle",
                 "x": 1659,
-                "y": 248,
+                "y": 229,
                 "width": 20,
                 "height": 19,
                 "artwork": "inventories-small-boxes-pallet-full"
@@ -1034,7 +1034,7 @@ const PUBLISHED_ARCHIVE = {
                 "name": "Small Boxes (Pallet) full",
                 "symbol": "rectangle",
                 "x": 1683,
-                "y": 248,
+                "y": 229,
                 "width": 20,
                 "height": 19,
                 "artwork": "inventories-small-boxes-pallet-full"
@@ -1044,7 +1044,7 @@ const PUBLISHED_ARCHIVE = {
                 "name": "NOT HO",
                 "symbol": "rectangle",
                 "x": 1443,
-                "y": 329,
+                "y": 310,
                 "width": 37,
                 "height": 11,
                 "shape": "text",
@@ -1054,8 +1054,8 @@ const PUBLISHED_ARCHIVE = {
                 "id": "mark-vs3mc2",
                 "name": "HO",
                 "symbol": "rectangle",
-                "x": 1516,
-                "y": 232,
+                "x": 1528,
+                "y": 221,
                 "width": 14,
                 "height": 11,
                 "shape": "text",
@@ -1065,8 +1065,8 @@ const PUBLISHED_ARCHIVE = {
                 "id": "mark-5kzw6f",
                 "name": "HO",
                 "symbol": "rectangle",
-                "x": 1623,
-                "y": 323,
+                "x": 1639,
+                "y": 312,
                 "width": 14,
                 "height": 11,
                 "shape": "text",
@@ -1077,7 +1077,7 @@ const PUBLISHED_ARCHIVE = {
                 "name": "Small Boxes (Pallet) full",
                 "symbol": "rectangle",
                 "x": 1659,
-                "y": 272,
+                "y": 253,
                 "width": 20,
                 "height": 19,
                 "artwork": "inventories-small-boxes-pallet-full"
@@ -1087,7 +1087,7 @@ const PUBLISHED_ARCHIVE = {
                 "name": "Small Boxes (Pallet) full",
                 "symbol": "rectangle",
                 "x": 1683,
-                "y": 272,
+                "y": 253,
                 "width": 20,
                 "height": 19,
                 "artwork": "inventories-small-boxes-pallet-full"
@@ -1097,7 +1097,7 @@ const PUBLISHED_ARCHIVE = {
                 "name": "Small Boxes (Pallet) full",
                 "symbol": "rectangle",
                 "x": 1707,
-                "y": 272,
+                "y": 253,
                 "width": 20,
                 "height": 19,
                 "artwork": "inventories-small-boxes-pallet-full"
@@ -1107,7 +1107,7 @@ const PUBLISHED_ARCHIVE = {
                 "name": "Small Boxes (Pallet) full",
                 "symbol": "rectangle",
                 "x": 1707,
-                "y": 296,
+                "y": 277,
                 "width": 20,
                 "height": 19,
                 "artwork": "inventories-small-boxes-pallet-full"
@@ -1117,7 +1117,7 @@ const PUBLISHED_ARCHIVE = {
                 "name": "Small Boxes (Pallet) full",
                 "symbol": "rectangle",
                 "x": 1659,
-                "y": 296,
+                "y": 277,
                 "width": 20,
                 "height": 19,
                 "artwork": "inventories-small-boxes-pallet-full"
@@ -1127,7 +1127,7 @@ const PUBLISHED_ARCHIVE = {
                 "name": "Small Boxes (Pallet) full",
                 "symbol": "rectangle",
                 "x": 1683,
-                "y": 296,
+                "y": 277,
                 "width": 20,
                 "height": 19,
                 "artwork": "inventories-small-boxes-pallet-full"
@@ -1137,7 +1137,7 @@ const PUBLISHED_ARCHIVE = {
                 "name": "Controlled inventory: Big COntainers empty",
                 "symbol": "rectangle",
                 "x": 1832,
-                "y": 256,
+                "y": 237,
                 "width": 56,
                 "height": 26,
                 "artwork": "inventories-controlled-inventory-big-containers-empty",
@@ -1148,7 +1148,7 @@ const PUBLISHED_ARCHIVE = {
                 "name": "Controlled inventory: Big COntainers empty",
                 "symbol": "rectangle",
                 "x": 1832,
-                "y": 288,
+                "y": 269,
                 "width": 56,
                 "height": 26,
                 "artwork": "inventories-controlled-inventory-big-containers-empty",
@@ -1159,7 +1159,7 @@ const PUBLISHED_ARCHIVE = {
                 "name": "Small Boxes (Pallet) full",
                 "symbol": "rectangle",
                 "x": 1864,
-                "y": 296,
+                "y": 274,
                 "width": 20,
                 "height": 19,
                 "artwork": "inventories-small-boxes-pallet-full"
@@ -1169,7 +1169,7 @@ const PUBLISHED_ARCHIVE = {
                 "name": "Small Boxes (Pallet) full",
                 "symbol": "rectangle",
                 "x": 1864,
-                "y": 264,
+                "y": 242,
                 "width": 20,
                 "height": 19,
                 "artwork": "inventories-small-boxes-pallet-full"
@@ -1179,7 +1179,7 @@ const PUBLISHED_ARCHIVE = {
                 "name": "Small Boxes (Pallet) full",
                 "symbol": "rectangle",
                 "x": 1837,
-                "y": 264,
+                "y": 242,
                 "width": 20,
                 "height": 19,
                 "artwork": "inventories-small-boxes-pallet-full"
@@ -1189,7 +1189,7 @@ const PUBLISHED_ARCHIVE = {
                 "name": "Small Boxes delivered by Forklift full",
                 "symbol": "rectangle",
                 "x": 1752,
-                "y": 272,
+                "y": 253,
                 "width": 58,
                 "height": 23,
                 "artwork": "materials-forklift-sb-full"
@@ -1199,7 +1199,7 @@ const PUBLISHED_ARCHIVE = {
                 "name": "transfert by Truck",
                 "symbol": "rectangle",
                 "x": 1984,
-                "y": 288,
+                "y": 269,
                 "width": 80,
                 "height": 28,
                 "artwork": "materials-truck-transfer"
@@ -1209,7 +1209,7 @@ const PUBLISHED_ARCHIVE = {
                 "name": "Small Boxes delivered by Forklift full",
                 "symbol": "rectangle",
                 "x": 1904,
-                "y": 272,
+                "y": 253,
                 "width": 58,
                 "height": 23,
                 "artwork": "materials-forklift-sb-full"
@@ -1219,19 +1219,18 @@ const PUBLISHED_ARCHIVE = {
                 "name": "",
                 "symbol": "rectangle",
                 "x": 1200,
-                "y": 392,
+                "y": 348,
                 "width": 24,
                 "height": 24,
                 "shape": "ellipse",
-                "fill": "#00ff00",
-                "weight": 0
+                "fill": "#00ff00"
               },
               {
                 "id": "mark-nfw1f4",
                 "name": "SMALL BOXES",
                 "symbol": "rectangle",
                 "x": 1232,
-                "y": 384,
+                "y": 341,
                 "width": 81,
                 "height": 13,
                 "shape": "text",
@@ -1245,7 +1244,7 @@ const PUBLISHED_ARCHIVE = {
                 "name": "RBV SB = 0,44",
                 "symbol": "rectangle",
                 "x": 1232,
-                "y": 400,
+                "y": 357,
                 "width": 81,
                 "height": 13,
                 "shape": "text",
@@ -1451,20 +1450,20 @@ const PUBLISHED_ARCHIVE = {
                 "y": 0,
                 "from": {
                   "side": "e",
-                  "at": 288
+                  "at": 269
                 },
                 "to": {
                   "side": "w",
-                  "at": 288
+                  "at": 269
                 },
                 "corners": [
                   {
                     "x": 1344,
-                    "y": 288
+                    "y": 269
                   },
                   {
                     "x": 1344,
-                    "y": 288
+                    "y": 269
                   }
                 ],
                 "shaped": true
@@ -1474,11 +1473,11 @@ const PUBLISHED_ARCHIVE = {
                 "y": 0,
                 "from": {
                   "side": "e",
-                  "at": 348.5
+                  "at": 329.5
                 },
                 "to": {
                   "side": "w",
-                  "at": 348.5
+                  "at": 329.5
                 },
                 "shaped": true
               },
@@ -1491,41 +1490,22 @@ const PUBLISHED_ARCHIVE = {
                 },
                 "to": {
                   "side": "w",
-                  "at": 350
+                  "at": 331
                 },
                 "corners": [
                   {
                     "x": 1416,
-                    "y": 350
+                    "y": 331
                   }
                 ],
                 "shaped": true
-              },
-              "link-v0b4wn": {
-                "x": 0,
-                "y": 0,
-                "shaped": true,
-                "from": {
-                  "side": "e",
-                  "at": 263
-                },
-                "to": {
-                  "side": "w",
-                  "at": 255
-                },
-                "corners": [
-                  {
-                    "x": 1424,
-                    "y": 255
-                  }
-                ]
               },
               "link-jsz3s5": {
                 "x": 0,
                 "y": 0,
                 "from": {
                   "side": "e",
-                  "at": 344
+                  "at": 333
                 },
                 "to": {
                   "side": "s",
@@ -1534,7 +1514,7 @@ const PUBLISHED_ARCHIVE = {
                 "corners": [
                   {
                     "x": 1688,
-                    "y": 344
+                    "y": 333
                   }
                 ],
                 "shaped": true
@@ -1542,15 +1522,53 @@ const PUBLISHED_ARCHIVE = {
               "link-qks78j": {
                 "x": 0,
                 "y": 0,
-                "shaped": true,
                 "from": {
                   "side": "e",
-                  "at": 302
+                  "at": 283
                 },
                 "to": {
                   "side": "w",
-                  "at": 302
+                  "at": 283
+                },
+                "shaped": true
+              },
+              "link-nd63e5": {
+                "x": 0,
+                "y": 0,
+                "from": {
+                  "side": "e",
+                  "at": 220.46583549864934
+                },
+                "to": {
+                  "side": "w",
+                  "at": 220.46583549864934
                 }
+              },
+              "link-v0b4wn": {
+                "x": 0,
+                "y": 0,
+                "from": {
+                  "side": "e",
+                  "at": 244
+                },
+                "to": {
+                  "side": "w",
+                  "at": 244
+                },
+                "shaped": true
+              },
+              "link-tdarhb": {
+                "x": 0,
+                "y": 0,
+                "from": {
+                  "side": "e",
+                  "at": 282
+                },
+                "to": {
+                  "side": "w",
+                  "at": 282
+                },
+                "shaped": true
               }
             },
             "strokes": {
@@ -1679,6 +1697,9 @@ const PUBLISHED_ARCHIVE = {
             },
             "icons": {},
             "poses": {},
+            "fixed": {
+              "mark-1nh6ba": true
+            },
             "canvas": {
               "x": 0,
               "y": -40,
@@ -1703,7 +1724,7 @@ export function publishedLibrary(): Archive {
 
 /** Bump a sheet when the copy already saved in a browser should be replaced once. */
 const SHIPPED_REVISION: Record<string, number> = {
-  "mifa-ga-melfi": 2,
+  "mifa-ga-melfi": 3,
 };
 
 export const SHIPPED_KEY = "mifa.shipped.v1";
