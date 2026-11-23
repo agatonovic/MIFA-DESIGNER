@@ -318,7 +318,13 @@ const PUBLISHED_ARCHIVE = {
               }
             }
           ]
-        },
+        }
+      ]
+    },
+    {
+      "id": "folder-gliwice",
+      "name": "Gliwice",
+      "mifas": [
         {
           "id": "mifa-ga-melfi",
           "document": {
@@ -1461,14 +1467,14 @@ const PUBLISHED_ARCHIVE = {
                 "name": "SUPPLIER PARK",
                 "symbol": "rectangle",
                 "x": 1200,
-                "y": 736,
-                "width": 415,
-                "height": 70,
+                "y": 743,
+                "width": 335,
+                "height": 56,
                 "shape": "text",
                 "color": "#c5221f",
                 "align": "left",
                 "bold": true,
-                "font": 56
+                "font": 45
               },
               {
                 "id": "mark-kwspaw",
@@ -3803,14 +3809,14 @@ const PUBLISHED_ARCHIVE = {
                 "name": "MELFI",
                 "symbol": "rectangle",
                 "x": 2304,
-                "y": 56,
-                "width": 158,
-                "height": 70,
+                "y": 63,
+                "width": 128,
+                "height": 56,
                 "shape": "text",
                 "color": "#c5221f",
                 "align": "left",
                 "bold": true,
-                "font": 56
+                "font": 45
               },
               {
                 "id": "mark-olhoui",
@@ -5056,11 +5062,11 @@ const PUBLISHED_ARCHIVE = {
                 },
                 "corners": [
                   {
-                    "x": 544,
+                    "x": 541.3745723858929,
                     "y": 616
                   },
                   {
-                    "x": 544,
+                    "x": 541.3745723858929,
                     "y": 2536
                   }
                 ],
@@ -5829,7 +5835,7 @@ export function publishedLibrary(): Archive {
 
 /** Bump a sheet when the copy already saved in a browser should be replaced once. */
 const SHIPPED_REVISION: Record<string, number> = {
-  "mifa-ga-melfi": 5,
+  "mifa-ga-melfi": 6,
 };
 
 export const SHIPPED_KEY = "mifa.shipped.v1";
@@ -5870,24 +5876,46 @@ export function applyShippedUpdates(stored: Archive, seen: Record<string, number
   return { archive: changed ? { ...stored, folders } : stored, seen: nextSeen };
 }
 
-/** Add shipped factories and sheets that this browser does not already have. An existing sheet is left as it is. */
+/** Add shipped factories and sheets that this browser does not already have, and file a shipped sheet in the factory it was published under. An existing sheet's drawing is left as it is. */
 export function adoptPublished(stored: Archive): Archive {
   const published = publishedLibrary();
+  const knownIds = new Set(stored.folders.flatMap((folder) => folder.mifas.map((mifa) => mifa.id)));
   let changed = false;
-  const folders = stored.folders.map((folder) => {
+  let folders = stored.folders.map((folder) => {
     const source = published.folders.find((item) => item.id === folder.id) ?? published.folders.find((item) => item.name === folder.name);
     if (!source) return folder;
     const ids = new Set(folder.mifas.map((mifa) => mifa.id));
     const names = new Set(folder.mifas.map((mifa) => mifa.document.project.name));
-    const added = source.mifas.filter((mifa) => !ids.has(mifa.id) && !names.has(mifa.document.project.name));
+    const added = source.mifas.filter((mifa) => !ids.has(mifa.id) && !names.has(mifa.document.project.name) && !knownIds.has(mifa.id));
     if (!added.length) return folder;
     changed = true;
+    for (const mifa of added) knownIds.add(mifa.id);
     return { ...folder, mifas: [...folder.mifas, ...added] };
   });
   const folderIds = new Set(folders.map((folder) => folder.id));
   const folderNames = new Set(folders.map((folder) => folder.name));
-  const addedFolders = published.folders.filter((folder) => !folderIds.has(folder.id) && !folderNames.has(folder.name));
-  if (addedFolders.length) changed = true;
+  const addedFolders = published.folders
+    .filter((folder) => !folderIds.has(folder.id) && !folderNames.has(folder.name))
+    .map((folder) => ({ ...folder, mifas: folder.mifas.filter((mifa) => !knownIds.has(mifa.id)) }));
+  if (addedFolders.length) {
+    changed = true;
+    folders = [...folders, ...addedFolders];
+  }
+  for (const source of published.folders) {
+    const home = folders.find((folder) => folder.id === source.id) ?? folders.find((folder) => folder.name === source.name);
+    if (!home) continue;
+    for (const shipped of source.mifas) {
+      const from = folders.find((folder) => folder.id !== home.id && folder.mifas.some((mifa) => mifa.id === shipped.id));
+      const entry = from?.mifas.find((mifa) => mifa.id === shipped.id);
+      if (!from || !entry || home.mifas.some((mifa) => mifa.id === shipped.id)) continue;
+      changed = true;
+      folders = folders.map((folder) => {
+        if (folder.id === from.id) return { ...folder, mifas: folder.mifas.filter((mifa) => mifa.id !== shipped.id) };
+        if (folder.id === home.id) return { ...folder, mifas: [...folder.mifas, entry] };
+        return folder;
+      });
+    }
+  }
   if (!changed) return stored;
-  return { ...stored, folders: [...folders, ...addedFolders] };
+  return { ...stored, folders };
 }
