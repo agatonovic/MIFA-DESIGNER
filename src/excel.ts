@@ -1,5 +1,5 @@
 import * as XLSX from "xlsx";
-import { FLOW_KINDS, SYMBOLS, blankFlow, canonicalizeSequencers, clampFont, emptyProject, type DrawnLink, type Flow, type FlowKind, type LineBend, type MifaDocument, type ProjectInfo, type SheetBox, type Side, type SymbolId, type TextRun } from "./document";
+import { FLOW_KINDS, SYMBOLS, blankFlow, canonicalizeSequencers, clampFont, clampLeading, clampTracking, emptyProject, type DrawnLink, type Flow, type FlowKind, type LineBend, type MifaDocument, type ProjectInfo, type SheetBox, type Side, type SymbolId, type TextRun } from "./document";
 import { ART_BY_ID } from "./symbol-art";
 
 function readStoredRuns(value: string): TextRun[] | undefined {
@@ -218,7 +218,9 @@ export function workbookToDocument(book: XLSX.WorkBook): MifaDocument {
       const flip = asText(row[6]).toLowerCase() === "y";
       const turn = Number(row[7]);
       const quarter = turn === 90 || turn === 180 || turn === 270 ? turn : undefined;
-      if (id && (flip || quarter)) poses[id] = { ...(flip ? { flip: true as const } : {}), ...(quarter ? { turn: quarter } : {}) };
+      const ink = asText(row[9]).toLowerCase();
+      const poseColor = /^#[0-9a-fA-F]{6}$/.test(ink) && ink !== "#202124" ? ink : undefined;
+      if (id && (flip || quarter || poseColor)) poses[id] = { ...(flip ? { flip: true as const } : {}), ...(quarter ? { turn: quarter } : {}), ...(poseColor ? { color: poseColor } : {}) };
       if (id && asText(row[8]).toLowerCase() === "y") locks[id] = true;
     }
   }
@@ -235,7 +237,7 @@ export function workbookToDocument(book: XLSX.WorkBook): MifaDocument {
       const height = Number(row[6]);
       const shape = asText(row[7]);
       const artwork = asText(row[8]);
-      if (id && name && symbolIds.has(symbol) && Number.isFinite(x) && Number.isFinite(y)) {
+      if (id && symbolIds.has(symbol) && Number.isFinite(x) && Number.isFinite(y)) {
         marks.push({
           id,
           name,
@@ -244,7 +246,7 @@ export function workbookToDocument(book: XLSX.WorkBook): MifaDocument {
           y,
           width: Number.isFinite(width) && width > 0 ? width : undefined,
           height: Number.isFinite(height) && height > 0 ? height : undefined,
-          shape: shape === "text" || shape === "rectangle" || shape === "ellipse" ? shape : undefined,
+          shape: shape === "text" || shape === "rectangle" || shape === "ellipse" || shape === "line" ? shape : undefined,
           ...(artwork && ART_BY_ID[artwork] ? { artwork } : {}),
           ...(asText(row[9]).toLowerCase() === "y" ? { flip: true as const } : {}),
           ...(Number(row[10]) === 90 || Number(row[10]) === 180 || Number(row[10]) === 270 ? { turn: Number(row[10]) as 90 | 180 | 270 } : {}),
@@ -252,9 +254,15 @@ export function workbookToDocument(book: XLSX.WorkBook): MifaDocument {
           ...(asText(row[12]) === "left" || asText(row[12]) === "right" ? { align: asText(row[12]) as "left" | "right" } : {}),
           ...(asText(row[13]).toLowerCase() === "y" ? { bold: true as const } : {}),
           ...(Number(row[14]) > 0 ? { font: clampFont(Number(row[14])) } : {}),
+          ...(Number(row[19]) > 0 ? { leading: clampLeading(Number(row[19])) } : {}),
+          ...(asText(row[20]) !== "" && Number.isFinite(Number(row[20])) ? { tracking: clampTracking(Number(row[20])) } : {}),
+          ...(asText(row[21]) === "serif" || asText(row[21]) === "mono" ? { face: asText(row[21]) as "serif" | "mono" } : {}),
           ...(asText(row[15]).toLowerCase() === "none" || /^#[0-9a-fA-F]{6}$/.test(asText(row[15])) ? { fill: asText(row[15]).toLowerCase() } : {}),
           ...( /^#[0-9a-fA-F]{6}$/.test(asText(row[16])) ? { border: asText(row[16]).toLowerCase() } : {}),
           ...(Number(row[17]) >= 0 && asText(row[17]) !== "" && Number(row[17]) !== 1 ? { weight: Number(row[17]) } : {}),
+          ...(asText(row[22]) === "7 4" || asText(row[22]) === "5 4" || asText(row[22]) === "2 3" ? { dash: asText(row[22]) } : {}),
+          ...(asText(row[23]) === "end" || asText(row[23]) === "start" || asText(row[23]) === "both" ? { arrow: asText(row[23]) as "end" | "start" | "both" } : {}),
+          ...(asText(row[24]) !== "" && Number(row[24]) > 0 ? { radius: Number(row[24]) } : {}),
           ...(() => {
             const runs = readStoredRuns(asText(row[18]));
             return runs ? { runs } : {};
@@ -339,6 +347,7 @@ export function workbookToDocument(book: XLSX.WorkBook): MifaDocument {
           ...(quarter ? { turn: quarter } : {}),
           ...(asText(row[7]).toLowerCase() === "n" ? { placed: false as const } : {}),
           ...(asText(row[7]).toLowerCase() === "y" ? { placed: true as const } : {}),
+          ...( /^#[0-9a-fA-F]{6}$/.test(asText(row[8])) && asText(row[8]).toLowerCase() !== "#202124" ? { color: asText(row[8]).toLowerCase() } : {}),
         };
       }
     }
@@ -364,20 +373,20 @@ export function documentToWorkbook(doc: MifaDocument) {
     ),
   ];
   const layoutRows = [
-    ["Node", "X", "Y", "Symbol", "W", "H", "Flip", "Turn", "Locked"],
+    ["Node", "X", "Y", "Symbol", "W", "H", "Flip", "Turn", "Locked", "Color"],
     ...[...new Set([...Object.keys(doc.positions), ...Object.keys(doc.sizes ?? {}), ...Object.keys(doc.poses ?? {}), ...Object.keys(doc.locks ?? {})])].map((id) => {
       const point = doc.locks?.[id] ? undefined : doc.positions[id];
       const size = doc.sizes?.[id];
       const pose = doc.poses?.[id];
-      return [id, point?.x ?? "", point?.y ?? "", doc.glyphs?.[id] ?? "", size?.width ?? "", size?.height ?? "", pose?.flip ? "y" : "", pose?.turn ?? "", doc.locks?.[id] ? "y" : ""];
+      return [id, point?.x ?? "", point?.y ?? "", doc.glyphs?.[id] ?? "", size?.width ?? "", size?.height ?? "", pose?.flip ? "y" : "", pose?.turn ?? "", doc.locks?.[id] ? "y" : "", pose?.color ?? ""];
     }),
   ];
   const book = XLSX.utils.book_new();
   XLSX.utils.book_append_sheet(book, XLSX.utils.aoa_to_sheet(projectRows), "Project");
   XLSX.utils.book_append_sheet(book, XLSX.utils.aoa_to_sheet(flowRows), "Flows");
   const symbolRows = [
-    ["Id", "Name", "Symbol", "X", "Y", "W", "H", "Shape", "Artwork", "Flip", "Turn", "Color", "Align", "Bold", "Font", "Fill", "Border", "Weight", "Runs"],
-    ...(doc.marks ?? []).map((mark) => [mark.id, mark.name, mark.symbol, mark.x, mark.y, mark.width ?? "", mark.height ?? "", mark.shape ?? "", mark.artwork ?? "", mark.flip ? "y" : "", mark.turn ?? "", mark.color ?? "", mark.align ?? "", mark.bold ? "y" : "", mark.font ?? "", mark.fill ?? "", mark.border ?? "", mark.weight ?? "", mark.runs?.length ? JSON.stringify(mark.runs) : ""]),
+    ["Id", "Name", "Symbol", "X", "Y", "W", "H", "Shape", "Artwork", "Flip", "Turn", "Color", "Align", "Bold", "Font", "Fill", "Border", "Weight", "Runs", "Leading", "Tracking", "Face", "Dash", "Arrow", "Radius"],
+    ...(doc.marks ?? []).map((mark) => [mark.id, mark.name, mark.symbol, mark.x, mark.y, mark.width ?? "", mark.height ?? "", mark.shape ?? "", mark.artwork ?? "", mark.flip ? "y" : "", mark.turn ?? "", mark.color ?? "", mark.align ?? "", mark.bold ? "y" : "", mark.font ?? "", mark.fill ?? "", mark.border ?? "", mark.weight ?? "", mark.runs?.length ? JSON.stringify(mark.runs) : "", mark.leading ?? "", mark.tracking ?? "", mark.face ?? "", mark.dash ?? "", mark.arrow ?? "", mark.radius ?? ""]),
   ];
   const routeRows = [
     ["Edge", "X", "Y", "Part", "Side"],
@@ -401,7 +410,7 @@ export function documentToWorkbook(doc: MifaDocument) {
   XLSX.utils.book_append_sheet(book, XLSX.utils.aoa_to_sheet(routeRows), "Routes");
   XLSX.utils.book_append_sheet(book, XLSX.utils.aoa_to_sheet(strokeRows), "Strokes");
   XLSX.utils.book_append_sheet(book, XLSX.utils.aoa_to_sheet(linkRows), "Links");
-  const iconRows = [["Key", "X", "Y", "W", "H", "Flip", "Turn", "Placed"], ...Object.entries(doc.icons ?? {}).map(([id, box]) => [id, box.x, box.y, box.width, box.height, box.flip ? "y" : "", box.turn ?? "", box.placed === false ? "n" : box.placed ? "y" : ""])];
+  const iconRows = [["Key", "X", "Y", "W", "H", "Flip", "Turn", "Placed", "Color"], ...Object.entries(doc.icons ?? {}).map(([id, box]) => [id, box.x, box.y, box.width, box.height, box.flip ? "y" : "", box.turn ?? "", box.placed === false ? "n" : box.placed ? "y" : "", box.color ?? ""])];
   XLSX.utils.book_append_sheet(book, XLSX.utils.aoa_to_sheet(stackRows), "Stack");
   XLSX.utils.book_append_sheet(book, XLSX.utils.aoa_to_sheet(iconRows), "Icons");
   return book;

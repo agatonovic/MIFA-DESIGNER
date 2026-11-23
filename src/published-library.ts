@@ -372,10 +372,10 @@ const PUBLISHED_ARCHIVE = {
                 "id": "mark-vewtvm",
                 "name": "Supplier",
                 "symbol": "rectangle",
-                "x": 2216,
-                "y": -16,
-                "width": 1192,
-                "height": 1800,
+                "x": 2264,
+                "y": -8,
+                "width": 1352,
+                "height": 2768,
                 "artwork": "process-supplier"
               },
               {
@@ -383,7 +383,7 @@ const PUBLISHED_ARCHIVE = {
                 "name": "Supplier",
                 "symbol": "rectangle",
                 "x": 56,
-                "y": 352,
+                "y": 336,
                 "width": 248,
                 "height": 320,
                 "artwork": "process-supplier"
@@ -393,7 +393,7 @@ const PUBLISHED_ARCHIVE = {
                 "name": "SUPPLIERS",
                 "symbol": "rectangle",
                 "x": 155,
-                "y": 390,
+                "y": 374,
                 "width": 123,
                 "height": 28,
                 "shape": "text",
@@ -406,7 +406,7 @@ const PUBLISHED_ARCHIVE = {
                 "name": "Supplier",
                 "symbol": "rectangle",
                 "x": 384,
-                "y": 88,
+                "y": 72,
                 "width": 688,
                 "height": 240,
                 "artwork": "process-supplier"
@@ -416,9 +416,9 @@ const PUBLISHED_ARCHIVE = {
                 "name": "Supplier",
                 "symbol": "rectangle",
                 "x": 1160,
-                "y": 88,
-                "width": 952,
-                "height": 680,
+                "y": 72,
+                "width": 944,
+                "height": 536,
                 "artwork": "process-supplier"
               },
               {
@@ -426,7 +426,7 @@ const PUBLISHED_ARCHIVE = {
                 "name": "NOLA",
                 "symbol": "rectangle",
                 "x": 411,
-                "y": 126,
+                "y": 110,
                 "width": 64,
                 "height": 28,
                 "shape": "text",
@@ -440,19 +440,18 @@ const PUBLISHED_ARCHIVE = {
                 "name": "",
                 "symbol": "rectangle",
                 "x": 403,
-                "y": 280,
+                "y": 264,
                 "width": 24,
                 "height": 24,
                 "shape": "ellipse",
-                "fill": "#00ff00",
-                "weight": 0
+                "fill": "#00ff00"
               },
               {
                 "id": "mark-agt9z7",
                 "name": "SMALL BOXES",
                 "symbol": "rectangle",
                 "x": 435,
-                "y": 273,
+                "y": 257,
                 "width": 81,
                 "height": 13,
                 "shape": "text",
@@ -465,10 +464,10 @@ const PUBLISHED_ARCHIVE = {
                 "id": "mark-gaox33",
                 "name": "Production line in batches",
                 "symbol": "rectangle",
-                "x": 3344,
-                "y": 272,
+                "x": 3552,
+                "y": 184,
                 "width": 48,
-                "height": 1504,
+                "height": 2560,
                 "artwork": "process-production-line-in-batches"
               },
               {
@@ -476,7 +475,7 @@ const PUBLISHED_ARCHIVE = {
                 "name": "RBV SB = 0,44",
                 "symbol": "rectangle",
                 "x": 435,
-                "y": 289,
+                "y": 273,
                 "width": 81,
                 "height": 13,
                 "shape": "text",
@@ -489,8 +488,8 @@ const PUBLISHED_ARCHIVE = {
                 "id": "mark-weg6lh",
                 "name": "transfert by Truck",
                 "symbol": "rectangle",
-                "x": 291,
-                "y": 208,
+                "x": 272,
+                "y": 192,
                 "width": 80,
                 "height": 28,
                 "artwork": "materials-truck-transfer"
@@ -500,7 +499,7 @@ const PUBLISHED_ARCHIVE = {
                 "name": "transfert by Truck",
                 "symbol": "rectangle",
                 "x": 403,
-                "y": 208,
+                "y": 192,
                 "width": 80,
                 "height": 28,
                 "artwork": "materials-truck-transfer",
@@ -511,7 +510,7 @@ const PUBLISHED_ARCHIVE = {
                 "name": "Small Boxes delivered by Forklift full",
                 "symbol": "rectangle",
                 "x": 491,
-                "y": 193,
+                "y": 177,
                 "width": 58,
                 "height": 23,
                 "artwork": "materials-forklift-sb-full"
@@ -521,7 +520,7 @@ const PUBLISHED_ARCHIVE = {
                 "name": "man-handled transfert",
                 "symbol": "rectangle",
                 "x": 499,
-                "y": 160,
+                "y": 144,
                 "width": 16,
                 "height": 24,
                 "artwork": "materials-man-transfer"
@@ -531,7 +530,7 @@ const PUBLISHED_ARCHIVE = {
                 "name": "Visual Information Flow",
                 "symbol": "rectangle",
                 "x": 515,
-                "y": 144,
+                "y": 128,
                 "width": 32,
                 "height": 11,
                 "artwork": "information-visual-information-flow"
@@ -541,7 +540,7 @@ const PUBLISHED_ARCHIVE = {
                 "name": "Controlled inventory: Big COntainers empty",
                 "symbol": "rectangle",
                 "x": 571,
-                "y": 183,
+                "y": 167,
                 "width": 56,
                 "height": 26,
                 "artwork": "inventories-controlled-inventory-big-containers-empty",
@@ -552,7 +551,7 @@ const PUBLISHED_ARCHIVE = {
                 "name": "Controlled inventory: Big COntainers empty",
                 "symbol": "rectangle",
                 "x": 571,
-                "y": 209,
+                "y": 193,
                 "width": 56,
                 "height": 26,
                 "artwork": "inventories-controlled-inventory-big-containers-empty",
@@ -563,7 +562,7 @@ const PUBLISHED_ARCHIVE = {
                 "name": "Small Boxes (Pallet) full",
                 "symbol": "rectangle",
                 "x": 576,
-                "y": 187,
+                "y": 171,
                 "width": 20,
                 "height": 19,
                 "artwork": "inventories-small-boxes-pallet-full"
@@ -573,7 +572,7 @@ const PUBLISHED_ARCHIVE = {
                 "name": "Small Boxes (Pallet) full",
                 "symbol": "rectangle",
                 "x": 602,
-                "y": 187,
+                "y": 171,
                 "width": 20,
                 "height": 19,
                 "artwork": "inventories-small-boxes-pallet-full"
@@ -583,7 +582,7 @@ const PUBLISHED_ARCHIVE = {
                 "name": "Small Boxes (Pallet) full",
                 "symbol": "rectangle",
                 "x": 603,
-                "y": 216,
+                "y": 200,
                 "width": 20,
                 "height": 19,
                 "artwork": "inventories-small-boxes-pallet-full"
@@ -593,7 +592,7 @@ const PUBLISHED_ARCHIVE = {
                 "name": "Small Boxes delivered by Forklift full",
                 "symbol": "rectangle",
                 "x": 587,
-                "y": 153,
+                "y": 137,
                 "width": 58,
                 "height": 23,
                 "artwork": "materials-forklift-sb-full"
@@ -603,7 +602,7 @@ const PUBLISHED_ARCHIVE = {
                 "name": "",
                 "symbol": "rectangle",
                 "x": 659,
-                "y": 232,
+                "y": 216,
                 "width": 88,
                 "height": 80,
                 "shape": "rectangle"
@@ -613,7 +612,7 @@ const PUBLISHED_ARCHIVE = {
                 "name": "",
                 "symbol": "rectangle",
                 "x": 659,
-                "y": 136,
+                "y": 120,
                 "width": 88,
                 "height": 80,
                 "shape": "rectangle"
@@ -623,7 +622,7 @@ const PUBLISHED_ARCHIVE = {
                 "name": "REPACKING",
                 "symbol": "rectangle",
                 "x": 678,
-                "y": 231,
+                "y": 215,
                 "width": 53,
                 "height": 11,
                 "shape": "text",
@@ -634,7 +633,7 @@ const PUBLISHED_ARCHIVE = {
                 "name": "STOCK SB",
                 "symbol": "rectangle",
                 "x": 680,
-                "y": 136,
+                "y": 120,
                 "width": 47,
                 "height": 11,
                 "shape": "text",
@@ -645,7 +644,7 @@ const PUBLISHED_ARCHIVE = {
                 "name": "Small Boxes (Pallet) full",
                 "symbol": "rectangle",
                 "x": 670,
-                "y": 160,
+                "y": 144,
                 "width": 20,
                 "height": 19,
                 "artwork": "inventories-small-boxes-pallet-full"
@@ -655,7 +654,7 @@ const PUBLISHED_ARCHIVE = {
                 "name": "Small Boxes (Pallet) full",
                 "symbol": "rectangle",
                 "x": 694,
-                "y": 160,
+                "y": 144,
                 "width": 20,
                 "height": 19,
                 "artwork": "inventories-small-boxes-pallet-full"
@@ -665,7 +664,7 @@ const PUBLISHED_ARCHIVE = {
                 "name": "Small Boxes (Pallet) full",
                 "symbol": "rectangle",
                 "x": 718,
-                "y": 160,
+                "y": 144,
                 "width": 20,
                 "height": 19,
                 "artwork": "inventories-small-boxes-pallet-full"
@@ -675,7 +674,7 @@ const PUBLISHED_ARCHIVE = {
                 "name": "Small Boxes (Pallet) full",
                 "symbol": "rectangle",
                 "x": 718,
-                "y": 184,
+                "y": 168,
                 "width": 20,
                 "height": 19,
                 "artwork": "inventories-small-boxes-pallet-full"
@@ -685,7 +684,7 @@ const PUBLISHED_ARCHIVE = {
                 "name": "Small Boxes (Pallet) full",
                 "symbol": "rectangle",
                 "x": 670,
-                "y": 184,
+                "y": 168,
                 "width": 20,
                 "height": 19,
                 "artwork": "inventories-small-boxes-pallet-full"
@@ -695,7 +694,7 @@ const PUBLISHED_ARCHIVE = {
                 "name": "Small Boxes (Pallet) full",
                 "symbol": "rectangle",
                 "x": 694,
-                "y": 184,
+                "y": 168,
                 "width": 20,
                 "height": 19,
                 "artwork": "inventories-small-boxes-pallet-full"
@@ -705,7 +704,7 @@ const PUBLISHED_ARCHIVE = {
                 "name": "Small Boxes (Pallet) full",
                 "symbol": "rectangle",
                 "x": 717,
-                "y": 283,
+                "y": 267,
                 "width": 20,
                 "height": 19,
                 "artwork": "inventories-small-boxes-pallet-full"
@@ -715,7 +714,7 @@ const PUBLISHED_ARCHIVE = {
                 "name": "Small Boxes (Pallet) full",
                 "symbol": "rectangle",
                 "x": 672,
-                "y": 283,
+                "y": 267,
                 "width": 20,
                 "height": 19,
                 "artwork": "inventories-small-boxes-pallet-full"
@@ -725,7 +724,7 @@ const PUBLISHED_ARCHIVE = {
                 "name": "man-handled transfert",
                 "symbol": "rectangle",
                 "x": 694,
-                "y": 256,
+                "y": 240,
                 "width": 16,
                 "height": 24,
                 "artwork": "materials-man-transfer"
@@ -735,7 +734,7 @@ const PUBLISHED_ARCHIVE = {
                 "name": "Small Boxes delivered by Forklift full",
                 "symbol": "rectangle",
                 "x": 755,
-                "y": 281,
+                "y": 265,
                 "width": 58,
                 "height": 23,
                 "artwork": "materials-forklift-sb-full"
@@ -745,7 +744,7 @@ const PUBLISHED_ARCHIVE = {
                 "name": "Controlled inventory: Small Boxes empty",
                 "symbol": "rectangle",
                 "x": 776,
-                "y": 136,
+                "y": 120,
                 "width": 66,
                 "height": 80,
                 "artwork": "inventories-controlled-inventory-small-boxes-empty"
@@ -755,7 +754,7 @@ const PUBLISHED_ARCHIVE = {
                 "name": "transfert by Truck",
                 "symbol": "rectangle",
                 "x": 968,
-                "y": 144,
+                "y": 128,
                 "width": 80,
                 "height": 28,
                 "artwork": "materials-truck-transfer"
@@ -765,7 +764,7 @@ const PUBLISHED_ARCHIVE = {
                 "name": "transfert by Truck",
                 "symbol": "rectangle",
                 "x": 968,
-                "y": 192,
+                "y": 176,
                 "width": 80,
                 "height": 28,
                 "artwork": "materials-truck-transfer"
@@ -775,7 +774,7 @@ const PUBLISHED_ARCHIVE = {
                 "name": "Small Boxes delivered by Forklift full",
                 "symbol": "rectangle",
                 "x": 864,
-                "y": 128,
+                "y": 112,
                 "width": 58,
                 "height": 23,
                 "artwork": "materials-forklift-sb-full"
@@ -785,7 +784,7 @@ const PUBLISHED_ARCHIVE = {
                 "name": "Small Boxes delivered by Forklift empty",
                 "symbol": "rectangle",
                 "x": 868,
-                "y": 177,
+                "y": 161,
                 "width": 58,
                 "height": 23,
                 "artwork": "materials-forklift-sb-empty"
@@ -795,7 +794,7 @@ const PUBLISHED_ARCHIVE = {
                 "name": "SIT WAREHOUSE (MAF + MEP)",
                 "symbol": "rectangle",
                 "x": 1192,
-                "y": 128,
+                "y": 112,
                 "width": 330,
                 "height": 28,
                 "shape": "text",
@@ -809,7 +808,7 @@ const PUBLISHED_ARCHIVE = {
                 "name": "transfert by Truck",
                 "symbol": "rectangle",
                 "x": 1200,
-                "y": 255,
+                "y": 239,
                 "width": 80,
                 "height": 28,
                 "artwork": "materials-truck-transfer",
@@ -820,7 +819,7 @@ const PUBLISHED_ARCHIVE = {
                 "name": "Controlled inventory: Big COntainers empty",
                 "symbol": "rectangle",
                 "x": 1368,
-                "y": 257,
+                "y": 241,
                 "width": 56,
                 "height": 26,
                 "artwork": "inventories-controlled-inventory-big-containers-empty",
@@ -831,7 +830,7 @@ const PUBLISHED_ARCHIVE = {
                 "name": "Small Boxes (Pallet) full",
                 "symbol": "rectangle",
                 "x": 1400,
-                "y": 262,
+                "y": 246,
                 "width": 20,
                 "height": 19,
                 "artwork": "inventories-small-boxes-pallet-full"
@@ -841,7 +840,7 @@ const PUBLISHED_ARCHIVE = {
                 "name": "Small Boxes (Pallet) full",
                 "symbol": "rectangle",
                 "x": 1400,
-                "y": 234,
+                "y": 218,
                 "width": 20,
                 "height": 19,
                 "artwork": "inventories-small-boxes-pallet-full"
@@ -851,7 +850,7 @@ const PUBLISHED_ARCHIVE = {
                 "name": "Small Boxes (Pallet) full",
                 "symbol": "rectangle",
                 "x": 1373,
-                "y": 234,
+                "y": 218,
                 "width": 20,
                 "height": 19,
                 "artwork": "inventories-small-boxes-pallet-full"
@@ -861,7 +860,7 @@ const PUBLISHED_ARCHIVE = {
                 "name": "Controlled inventory: Big COntainers empty",
                 "symbol": "rectangle",
                 "x": 1368,
-                "y": 231,
+                "y": 215,
                 "width": 56,
                 "height": 26,
                 "artwork": "inventories-controlled-inventory-big-containers-empty",
@@ -872,7 +871,7 @@ const PUBLISHED_ARCHIVE = {
                 "name": "Visual Information Flow",
                 "symbol": "rectangle",
                 "x": 1312,
-                "y": 189,
+                "y": 173,
                 "width": 32,
                 "height": 11,
                 "artwork": "information-visual-information-flow"
@@ -882,7 +881,7 @@ const PUBLISHED_ARCHIVE = {
                 "name": "man-handled transfert",
                 "symbol": "rectangle",
                 "x": 1296,
-                "y": 205,
+                "y": 189,
                 "width": 16,
                 "height": 24,
                 "artwork": "materials-man-transfer"
@@ -892,7 +891,7 @@ const PUBLISHED_ARCHIVE = {
                 "name": "Small Boxes delivered by Forklift full",
                 "symbol": "rectangle",
                 "x": 1289,
-                "y": 238,
+                "y": 222,
                 "width": 58,
                 "height": 23,
                 "artwork": "materials-forklift-sb-full"
@@ -902,7 +901,7 @@ const PUBLISHED_ARCHIVE = {
                 "name": "Small Boxes (Pallet) full",
                 "symbol": "rectangle",
                 "x": 1572,
-                "y": 320,
+                "y": 304,
                 "width": 20,
                 "height": 19,
                 "artwork": "inventories-small-boxes-pallet-full"
@@ -912,7 +911,7 @@ const PUBLISHED_ARCHIVE = {
                 "name": "Small Boxes (Pallet) full",
                 "symbol": "rectangle",
                 "x": 1521,
-                "y": 320,
+                "y": 304,
                 "width": 20,
                 "height": 19,
                 "artwork": "inventories-small-boxes-pallet-full"
@@ -922,7 +921,7 @@ const PUBLISHED_ARCHIVE = {
                 "name": "",
                 "symbol": "rectangle",
                 "x": 1512,
-                "y": 269,
+                "y": 253,
                 "width": 88,
                 "height": 80,
                 "shape": "rectangle"
@@ -932,7 +931,7 @@ const PUBLISHED_ARCHIVE = {
                 "name": "man-handled transfert",
                 "symbol": "rectangle",
                 "x": 1548,
-                "y": 293,
+                "y": 277,
                 "width": 16,
                 "height": 24,
                 "artwork": "materials-man-transfer"
@@ -942,7 +941,7 @@ const PUBLISHED_ARCHIVE = {
                 "name": "REPACKING",
                 "symbol": "rectangle",
                 "x": 1530,
-                "y": 269,
+                "y": 253,
                 "width": 53,
                 "height": 11,
                 "shape": "text",
@@ -952,8 +951,8 @@ const PUBLISHED_ARCHIVE = {
                 "id": "mark-644g28",
                 "name": "Small Boxes delivered by Forklift full",
                 "symbol": "rectangle",
-                "x": 1432,
-                "y": 258,
+                "x": 1437,
+                "y": 259,
                 "width": 58,
                 "height": 23,
                 "artwork": "materials-forklift-sb-full"
@@ -963,7 +962,7 @@ const PUBLISHED_ARCHIVE = {
                 "name": "",
                 "symbol": "rectangle",
                 "x": 1648,
-                "y": 181,
+                "y": 165,
                 "width": 88,
                 "height": 128,
                 "shape": "rectangle"
@@ -973,7 +972,7 @@ const PUBLISHED_ARCHIVE = {
                 "name": "STOCK SB",
                 "symbol": "rectangle",
                 "x": 1672,
-                "y": 181,
+                "y": 165,
                 "width": 47,
                 "height": 11,
                 "shape": "text",
@@ -984,7 +983,7 @@ const PUBLISHED_ARCHIVE = {
                 "name": "Small Boxes (Pallet) full",
                 "symbol": "rectangle",
                 "x": 1659,
-                "y": 205,
+                "y": 189,
                 "width": 20,
                 "height": 19,
                 "artwork": "inventories-small-boxes-pallet-full"
@@ -994,7 +993,7 @@ const PUBLISHED_ARCHIVE = {
                 "name": "Small Boxes (Pallet) full",
                 "symbol": "rectangle",
                 "x": 1683,
-                "y": 205,
+                "y": 189,
                 "width": 20,
                 "height": 19,
                 "artwork": "inventories-small-boxes-pallet-full"
@@ -1004,7 +1003,7 @@ const PUBLISHED_ARCHIVE = {
                 "name": "Small Boxes (Pallet) full",
                 "symbol": "rectangle",
                 "x": 1707,
-                "y": 205,
+                "y": 189,
                 "width": 20,
                 "height": 19,
                 "artwork": "inventories-small-boxes-pallet-full"
@@ -1014,7 +1013,7 @@ const PUBLISHED_ARCHIVE = {
                 "name": "Small Boxes (Pallet) full",
                 "symbol": "rectangle",
                 "x": 1707,
-                "y": 229,
+                "y": 213,
                 "width": 20,
                 "height": 19,
                 "artwork": "inventories-small-boxes-pallet-full"
@@ -1024,7 +1023,7 @@ const PUBLISHED_ARCHIVE = {
                 "name": "Small Boxes (Pallet) full",
                 "symbol": "rectangle",
                 "x": 1659,
-                "y": 229,
+                "y": 213,
                 "width": 20,
                 "height": 19,
                 "artwork": "inventories-small-boxes-pallet-full"
@@ -1034,7 +1033,7 @@ const PUBLISHED_ARCHIVE = {
                 "name": "Small Boxes (Pallet) full",
                 "symbol": "rectangle",
                 "x": 1683,
-                "y": 229,
+                "y": 213,
                 "width": 20,
                 "height": 19,
                 "artwork": "inventories-small-boxes-pallet-full"
@@ -1044,7 +1043,7 @@ const PUBLISHED_ARCHIVE = {
                 "name": "NOT HO",
                 "symbol": "rectangle",
                 "x": 1443,
-                "y": 310,
+                "y": 294,
                 "width": 37,
                 "height": 11,
                 "shape": "text",
@@ -1055,7 +1054,7 @@ const PUBLISHED_ARCHIVE = {
                 "name": "HO",
                 "symbol": "rectangle",
                 "x": 1528,
-                "y": 221,
+                "y": 205,
                 "width": 14,
                 "height": 11,
                 "shape": "text",
@@ -1066,7 +1065,7 @@ const PUBLISHED_ARCHIVE = {
                 "name": "HO",
                 "symbol": "rectangle",
                 "x": 1639,
-                "y": 312,
+                "y": 296,
                 "width": 14,
                 "height": 11,
                 "shape": "text",
@@ -1077,7 +1076,7 @@ const PUBLISHED_ARCHIVE = {
                 "name": "Small Boxes (Pallet) full",
                 "symbol": "rectangle",
                 "x": 1659,
-                "y": 253,
+                "y": 237,
                 "width": 20,
                 "height": 19,
                 "artwork": "inventories-small-boxes-pallet-full"
@@ -1087,7 +1086,7 @@ const PUBLISHED_ARCHIVE = {
                 "name": "Small Boxes (Pallet) full",
                 "symbol": "rectangle",
                 "x": 1683,
-                "y": 253,
+                "y": 237,
                 "width": 20,
                 "height": 19,
                 "artwork": "inventories-small-boxes-pallet-full"
@@ -1097,7 +1096,7 @@ const PUBLISHED_ARCHIVE = {
                 "name": "Small Boxes (Pallet) full",
                 "symbol": "rectangle",
                 "x": 1707,
-                "y": 253,
+                "y": 237,
                 "width": 20,
                 "height": 19,
                 "artwork": "inventories-small-boxes-pallet-full"
@@ -1107,7 +1106,7 @@ const PUBLISHED_ARCHIVE = {
                 "name": "Small Boxes (Pallet) full",
                 "symbol": "rectangle",
                 "x": 1707,
-                "y": 277,
+                "y": 261,
                 "width": 20,
                 "height": 19,
                 "artwork": "inventories-small-boxes-pallet-full"
@@ -1117,7 +1116,7 @@ const PUBLISHED_ARCHIVE = {
                 "name": "Small Boxes (Pallet) full",
                 "symbol": "rectangle",
                 "x": 1659,
-                "y": 277,
+                "y": 261,
                 "width": 20,
                 "height": 19,
                 "artwork": "inventories-small-boxes-pallet-full"
@@ -1127,7 +1126,7 @@ const PUBLISHED_ARCHIVE = {
                 "name": "Small Boxes (Pallet) full",
                 "symbol": "rectangle",
                 "x": 1683,
-                "y": 277,
+                "y": 261,
                 "width": 20,
                 "height": 19,
                 "artwork": "inventories-small-boxes-pallet-full"
@@ -1137,7 +1136,7 @@ const PUBLISHED_ARCHIVE = {
                 "name": "Controlled inventory: Big COntainers empty",
                 "symbol": "rectangle",
                 "x": 1832,
-                "y": 237,
+                "y": 221,
                 "width": 56,
                 "height": 26,
                 "artwork": "inventories-controlled-inventory-big-containers-empty",
@@ -1148,7 +1147,7 @@ const PUBLISHED_ARCHIVE = {
                 "name": "Controlled inventory: Big COntainers empty",
                 "symbol": "rectangle",
                 "x": 1832,
-                "y": 269,
+                "y": 253,
                 "width": 56,
                 "height": 26,
                 "artwork": "inventories-controlled-inventory-big-containers-empty",
@@ -1159,7 +1158,7 @@ const PUBLISHED_ARCHIVE = {
                 "name": "Small Boxes (Pallet) full",
                 "symbol": "rectangle",
                 "x": 1864,
-                "y": 274,
+                "y": 258,
                 "width": 20,
                 "height": 19,
                 "artwork": "inventories-small-boxes-pallet-full"
@@ -1169,7 +1168,7 @@ const PUBLISHED_ARCHIVE = {
                 "name": "Small Boxes (Pallet) full",
                 "symbol": "rectangle",
                 "x": 1864,
-                "y": 242,
+                "y": 226,
                 "width": 20,
                 "height": 19,
                 "artwork": "inventories-small-boxes-pallet-full"
@@ -1179,7 +1178,7 @@ const PUBLISHED_ARCHIVE = {
                 "name": "Small Boxes (Pallet) full",
                 "symbol": "rectangle",
                 "x": 1837,
-                "y": 242,
+                "y": 226,
                 "width": 20,
                 "height": 19,
                 "artwork": "inventories-small-boxes-pallet-full"
@@ -1189,7 +1188,7 @@ const PUBLISHED_ARCHIVE = {
                 "name": "Small Boxes delivered by Forklift full",
                 "symbol": "rectangle",
                 "x": 1752,
-                "y": 253,
+                "y": 237,
                 "width": 58,
                 "height": 23,
                 "artwork": "materials-forklift-sb-full"
@@ -1199,7 +1198,7 @@ const PUBLISHED_ARCHIVE = {
                 "name": "transfert by Truck",
                 "symbol": "rectangle",
                 "x": 1984,
-                "y": 269,
+                "y": 253,
                 "width": 80,
                 "height": 28,
                 "artwork": "materials-truck-transfer"
@@ -1209,7 +1208,7 @@ const PUBLISHED_ARCHIVE = {
                 "name": "Small Boxes delivered by Forklift full",
                 "symbol": "rectangle",
                 "x": 1904,
-                "y": 253,
+                "y": 237,
                 "width": 58,
                 "height": 23,
                 "artwork": "materials-forklift-sb-full"
@@ -1219,7 +1218,7 @@ const PUBLISHED_ARCHIVE = {
                 "name": "",
                 "symbol": "rectangle",
                 "x": 1200,
-                "y": 348,
+                "y": 328,
                 "width": 24,
                 "height": 24,
                 "shape": "ellipse",
@@ -1230,13 +1229,11 @@ const PUBLISHED_ARCHIVE = {
                 "name": "SMALL BOXES",
                 "symbol": "rectangle",
                 "x": 1232,
-                "y": 341,
-                "width": 81,
+                "y": 320,
+                "width": 77,
                 "height": 13,
                 "shape": "text",
-                "color": "#c5221f",
                 "align": "left",
-                "bold": true,
                 "font": 11
               },
               {
@@ -1244,14 +1241,2596 @@ const PUBLISHED_ARCHIVE = {
                 "name": "RBV SB = 0,44",
                 "symbol": "rectangle",
                 "x": 1232,
-                "y": 357,
-                "width": 81,
+                "y": 336,
+                "width": 77,
                 "height": 13,
+                "shape": "text",
+                "align": "left",
+                "font": 11
+              },
+              {
+                "id": "mark-lu0ssv",
+                "name": "",
+                "symbol": "rectangle",
+                "x": 1200,
+                "y": 536,
+                "width": 24,
+                "height": 24,
+                "shape": "ellipse",
+                "fill": "#00b0f0"
+              },
+              {
+                "id": "mark-hi9yqk",
+                "name": "LARGE VOLUME",
+                "symbol": "rectangle",
+                "x": 1232,
+                "y": 528,
+                "width": 86,
+                "height": 13,
+                "shape": "text",
+                "align": "left",
+                "font": 11
+              },
+              {
+                "id": "mark-mtu61w",
+                "name": "REV VL = 0,2",
+                "symbol": "rectangle",
+                "x": 1232,
+                "y": 544,
+                "width": 68,
+                "height": 13,
+                "shape": "text",
+                "align": "left",
+                "font": 11
+              },
+              {
+                "id": "mark-00bs3n",
+                "name": "transfert by Truck",
+                "symbol": "rectangle",
+                "x": 1200,
+                "y": 464,
+                "width": 80,
+                "height": 28,
+                "artwork": "materials-truck-transfer",
+                "flip": true
+              },
+              {
+                "id": "mark-hnx918",
+                "name": "Controlled inventory: Big COntainers full",
+                "symbol": "rectangle",
+                "x": 1368,
+                "y": 464,
+                "width": 56,
+                "height": 24,
+                "artwork": "inventories-controlled-inventory-big-containers-full"
+              },
+              {
+                "id": "mark-s87qy7",
+                "name": "Controlled inventory: Big COntainers empty",
+                "symbol": "rectangle",
+                "x": 1368,
+                "y": 440,
+                "width": 56,
+                "height": 24,
+                "artwork": "inventories-controlled-inventory-big-containers-empty"
+              },
+              {
+                "id": "mark-8lrywf",
+                "name": "Big Container delivered by Forklift full",
+                "symbol": "rectangle",
+                "x": 1293.5,
+                "y": 440,
+                "width": 53,
+                "height": 24,
+                "artwork": "material-big-container-delivered-by-forklift-full"
+              },
+              {
+                "id": "mark-xnrhw7",
+                "name": "",
+                "symbol": "rectangle",
+                "x": 1560,
+                "y": 400,
+                "width": 88,
+                "height": 128,
+                "shape": "rectangle"
+              },
+              {
+                "id": "mark-pj2c0o",
+                "name": "Controlled inventory: Big COntainers full",
+                "symbol": "rectangle",
+                "x": 1575,
+                "y": 432,
+                "width": 56,
+                "height": 24,
+                "artwork": "inventories-controlled-inventory-big-containers-full"
+              },
+              {
+                "id": "mark-c0xfzu",
+                "name": "Controlled inventory: Big COntainers full",
+                "symbol": "rectangle",
+                "x": 1575,
+                "y": 448,
+                "width": 56,
+                "height": 24,
+                "artwork": "inventories-controlled-inventory-big-containers-full"
+              },
+              {
+                "id": "mark-a88jmd",
+                "name": "Controlled inventory: Big COntainers full",
+                "symbol": "rectangle",
+                "x": 1575,
+                "y": 424,
+                "width": 56,
+                "height": 24,
+                "artwork": "inventories-controlled-inventory-big-containers-full"
+              },
+              {
+                "id": "mark-hivc99",
+                "name": "Controlled inventory: Big COntainers full",
+                "symbol": "rectangle",
+                "x": 1575,
+                "y": 472,
+                "width": 56,
+                "height": 24,
+                "artwork": "inventories-controlled-inventory-big-containers-full"
+              },
+              {
+                "id": "mark-t9bnee",
+                "name": "Controlled inventory: Big COntainers full",
+                "symbol": "rectangle",
+                "x": 1575,
+                "y": 496,
+                "width": 56,
+                "height": 24,
+                "artwork": "inventories-controlled-inventory-big-containers-full"
+              },
+              {
+                "id": "mark-aj4a4i",
+                "name": "STOCK LV",
+                "symbol": "rectangle",
+                "x": 1583,
+                "y": 401,
+                "width": 45,
+                "height": 11,
+                "shape": "text",
+                "font": 9
+              },
+              {
+                "id": "mark-dghwzm",
+                "name": "Big Container delivered by Forklift full",
+                "symbol": "rectangle",
+                "x": 1456,
+                "y": 440,
+                "width": 53,
+                "height": 24,
+                "artwork": "material-big-container-delivered-by-forklift-full"
+              },
+              {
+                "id": "mark-je9s3p",
+                "name": "Big Container delivered by Forklift full",
+                "symbol": "rectangle",
+                "x": 1680,
+                "y": 440,
+                "width": 53,
+                "height": 24,
+                "artwork": "material-big-container-delivered-by-forklift-full"
+              },
+              {
+                "id": "mark-64pxf5",
+                "name": "transfert by Truck",
+                "symbol": "rectangle",
+                "x": 1976,
+                "y": 464,
+                "width": 80,
+                "height": 28,
+                "artwork": "materials-truck-transfer"
+              },
+              {
+                "id": "mark-5xm2un",
+                "name": "Controlled inventory: Big COntainers full",
+                "symbol": "rectangle",
+                "x": 1784,
+                "y": 464,
+                "width": 56,
+                "height": 24,
+                "artwork": "inventories-controlled-inventory-big-containers-full",
+                "flip": true
+              },
+              {
+                "id": "mark-39qmy9",
+                "name": "Big Container delivered by Forklift full",
+                "symbol": "rectangle",
+                "x": 1880,
+                "y": 440,
+                "width": 53,
+                "height": 24,
+                "artwork": "material-big-container-delivered-by-forklift-full"
+              },
+              {
+                "id": "mark-goewf4",
+                "name": "Supplier",
+                "symbol": "rectangle",
+                "x": 1160,
+                "y": 672,
+                "width": 944,
+                "height": 1648,
+                "artwork": "process-supplier"
+              },
+              {
+                "id": "mark-g01cyn",
+                "name": "SUPPLIER PARK",
+                "symbol": "rectangle",
+                "x": 1200,
+                "y": 736,
+                "width": 415,
+                "height": 70,
                 "shape": "text",
                 "color": "#c5221f",
                 "align": "left",
                 "bold": true,
+                "font": 56
+              },
+              {
+                "id": "mark-kwspaw",
+                "name": "Supplier",
+                "symbol": "rectangle",
+                "x": 1200,
+                "y": 848,
+                "width": 864,
+                "height": 264,
+                "artwork": "process-supplier"
+              },
+              {
+                "id": "mark-s9t3ko",
+                "name": "Supplier",
+                "symbol": "rectangle",
+                "x": 1208,
+                "y": 1168,
+                "width": 864,
+                "height": 456,
+                "artwork": "process-supplier"
+              },
+              {
+                "id": "mark-7l5i59",
+                "name": "SIT ",
+                "symbol": "rectangle",
+                "x": 1240,
+                "y": 888,
+                "width": 41,
+                "height": 28,
+                "shape": "text",
+                "color": "#c5221f",
+                "align": "left",
+                "bold": true,
+                "font": 23
+              },
+              {
+                "id": "mark-7m6z0r",
+                "name": "transfert by Truck",
+                "symbol": "rectangle",
+                "x": 1232,
+                "y": 976,
+                "width": 80,
+                "height": 28,
+                "artwork": "materials-truck-transfer",
+                "flip": true
+              },
+              {
+                "id": "mark-0mgztp",
+                "name": "",
+                "symbol": "rectangle",
+                "x": 1232,
+                "y": 1048,
+                "width": 24,
+                "height": 24,
+                "shape": "ellipse",
+                "fill": "#00ff00"
+              },
+              {
+                "id": "mark-7oz9uh",
+                "name": "SMALL BOXES",
+                "symbol": "rectangle",
+                "x": 1264,
+                "y": 1040,
+                "width": 77,
+                "height": 13,
+                "shape": "text",
+                "align": "left",
                 "font": 11
+              },
+              {
+                "id": "mark-bnuvxq",
+                "name": "RBV SB = 8,58",
+                "symbol": "rectangle",
+                "x": 1264,
+                "y": 1056,
+                "width": 77,
+                "height": 13,
+                "shape": "text",
+                "align": "left",
+                "font": 11
+              },
+              {
+                "id": "mark-zb0jhw",
+                "name": "Small Boxes delivered by Forklift full",
+                "symbol": "rectangle",
+                "x": 1352,
+                "y": 960,
+                "width": 58,
+                "height": 23,
+                "artwork": "materials-forklift-sb-full"
+              },
+              {
+                "id": "mark-6f2ffr",
+                "name": "transfert by Truck",
+                "symbol": "rectangle",
+                "x": 2152,
+                "y": 288,
+                "width": 80,
+                "height": 28,
+                "artwork": "materials-truck-transfer"
+              },
+              {
+                "id": "mark-1t866c",
+                "name": "SIT / MULTILOG / BCUBE MAKE (JIS3)\n",
+                "symbol": "rectangle",
+                "x": 1240,
+                "y": 1210,
+                "width": 402,
+                "height": 56,
+                "shape": "text",
+                "color": "#c5221f",
+                "align": "left",
+                "bold": true,
+                "font": 23
+              },
+              {
+                "id": "mark-x0p8d7",
+                "name": "Controlled inventory: Big COntainers empty",
+                "symbol": "rectangle",
+                "x": 1415,
+                "y": 1328,
+                "width": 56,
+                "height": 26,
+                "artwork": "inventories-controlled-inventory-big-containers-empty",
+                "flip": true
+              },
+              {
+                "id": "mark-pllg2o",
+                "name": "transfert by Truck",
+                "symbol": "rectangle",
+                "x": 1240,
+                "y": 1351,
+                "width": 80,
+                "height": 28,
+                "artwork": "materials-truck-transfer",
+                "flip": true
+              },
+              {
+                "id": "mark-u5czdc",
+                "name": "Controlled inventory: Big COntainers empty",
+                "symbol": "rectangle",
+                "x": 1415,
+                "y": 1352,
+                "width": 56,
+                "height": 26,
+                "artwork": "inventories-controlled-inventory-big-containers-empty",
+                "flip": true
+              },
+              {
+                "id": "mark-vybfol",
+                "name": "Small Boxes (Pallet) full",
+                "symbol": "rectangle",
+                "x": 1447,
+                "y": 1355,
+                "width": 20,
+                "height": 19,
+                "artwork": "inventories-small-boxes-pallet-full"
+              },
+              {
+                "id": "mark-gm32di",
+                "name": "Small Boxes (Pallet) full",
+                "symbol": "rectangle",
+                "x": 1447,
+                "y": 1331,
+                "width": 20,
+                "height": 19,
+                "artwork": "inventories-small-boxes-pallet-full"
+              },
+              {
+                "id": "mark-sptft2",
+                "name": "Small Boxes (Pallet) full",
+                "symbol": "rectangle",
+                "x": 1420,
+                "y": 1331,
+                "width": 20,
+                "height": 19,
+                "artwork": "inventories-small-boxes-pallet-full"
+              },
+              {
+                "id": "mark-5dztxa",
+                "name": "Visual Information Flow",
+                "symbol": "rectangle",
+                "x": 1352,
+                "y": 1280,
+                "width": 32,
+                "height": 11,
+                "artwork": "information-visual-information-flow"
+              },
+              {
+                "id": "mark-m2vpys",
+                "name": "man-handled transfert",
+                "symbol": "rectangle",
+                "x": 1336,
+                "y": 1296,
+                "width": 16,
+                "height": 24,
+                "artwork": "materials-man-transfer"
+              },
+              {
+                "id": "mark-6kzuy4",
+                "name": "Small Boxes delivered by Forklift full",
+                "symbol": "rectangle",
+                "x": 1328,
+                "y": 1331,
+                "width": 58,
+                "height": 23,
+                "artwork": "materials-forklift-sb-full"
+              },
+              {
+                "id": "mark-h99muc",
+                "name": "",
+                "symbol": "rectangle",
+                "x": 1598,
+                "y": 1275,
+                "width": 88,
+                "height": 128,
+                "shape": "rectangle"
+              },
+              {
+                "id": "mark-931icc",
+                "name": "STOCK SB",
+                "symbol": "rectangle",
+                "x": 1618,
+                "y": 1280,
+                "width": 47,
+                "height": 11,
+                "shape": "text",
+                "font": 9
+              },
+              {
+                "id": "mark-6hl71y",
+                "name": "Small Boxes (Pallet) full",
+                "symbol": "rectangle",
+                "x": 1608,
+                "y": 1304,
+                "width": 20,
+                "height": 19,
+                "artwork": "inventories-small-boxes-pallet-full"
+              },
+              {
+                "id": "mark-g4gx3y",
+                "name": "Small Boxes (Pallet) full",
+                "symbol": "rectangle",
+                "x": 1632,
+                "y": 1304,
+                "width": 20,
+                "height": 19,
+                "artwork": "inventories-small-boxes-pallet-full"
+              },
+              {
+                "id": "mark-2xkfhf",
+                "name": "Small Boxes (Pallet) full",
+                "symbol": "rectangle",
+                "x": 1656,
+                "y": 1304,
+                "width": 20,
+                "height": 19,
+                "artwork": "inventories-small-boxes-pallet-full"
+              },
+              {
+                "id": "mark-aqwe6e",
+                "name": "Small Boxes (Pallet) full",
+                "symbol": "rectangle",
+                "x": 1656,
+                "y": 1328,
+                "width": 20,
+                "height": 19,
+                "artwork": "inventories-small-boxes-pallet-full"
+              },
+              {
+                "id": "mark-c1r7xy",
+                "name": "Small Boxes (Pallet) full",
+                "symbol": "rectangle",
+                "x": 1608,
+                "y": 1328,
+                "width": 20,
+                "height": 19,
+                "artwork": "inventories-small-boxes-pallet-full"
+              },
+              {
+                "id": "mark-a0xxz3",
+                "name": "Small Boxes (Pallet) full",
+                "symbol": "rectangle",
+                "x": 1632,
+                "y": 1328,
+                "width": 20,
+                "height": 19,
+                "artwork": "inventories-small-boxes-pallet-full"
+              },
+              {
+                "id": "mark-f9dmjd",
+                "name": "Small Boxes (Pallet) full",
+                "symbol": "rectangle",
+                "x": 1608,
+                "y": 1352,
+                "width": 20,
+                "height": 19,
+                "artwork": "inventories-small-boxes-pallet-full"
+              },
+              {
+                "id": "mark-ino7dy",
+                "name": "Small Boxes (Pallet) full",
+                "symbol": "rectangle",
+                "x": 1632,
+                "y": 1352,
+                "width": 20,
+                "height": 19,
+                "artwork": "inventories-small-boxes-pallet-full"
+              },
+              {
+                "id": "mark-mtgks3",
+                "name": "Small Boxes (Pallet) full",
+                "symbol": "rectangle",
+                "x": 1656,
+                "y": 1352,
+                "width": 20,
+                "height": 19,
+                "artwork": "inventories-small-boxes-pallet-full"
+              },
+              {
+                "id": "mark-6qthg2",
+                "name": "Small Boxes (Pallet) full",
+                "symbol": "rectangle",
+                "x": 1656,
+                "y": 1376,
+                "width": 20,
+                "height": 19,
+                "artwork": "inventories-small-boxes-pallet-full"
+              },
+              {
+                "id": "mark-ny12zp",
+                "name": "Small Boxes (Pallet) full",
+                "symbol": "rectangle",
+                "x": 1608,
+                "y": 1376,
+                "width": 20,
+                "height": 19,
+                "artwork": "inventories-small-boxes-pallet-full"
+              },
+              {
+                "id": "mark-16qdfy",
+                "name": "Small Boxes (Pallet) full",
+                "symbol": "rectangle",
+                "x": 1632,
+                "y": 1376,
+                "width": 20,
+                "height": 19,
+                "artwork": "inventories-small-boxes-pallet-full"
+              },
+              {
+                "id": "mark-tc3lam",
+                "name": "Small Boxes delivered by Forklift full",
+                "symbol": "rectangle",
+                "x": 1496,
+                "y": 1328,
+                "width": 58,
+                "height": 23,
+                "artwork": "materials-forklift-sb-full"
+              },
+              {
+                "id": "mark-a74m99",
+                "name": "Pallet control \nhomogeneous\n",
+                "symbol": "rectangle",
+                "x": 1399,
+                "y": 1272,
+                "width": 56,
+                "height": 16,
+                "shape": "text",
+                "align": "left",
+                "leading": 0.6,
+                "runs": [
+                  {
+                    "text": "Pallet control \nhomogeneous",
+                    "font": 8
+                  },
+                  {
+                    "text": "\n",
+                    "font": 9
+                  }
+                ]
+              },
+              {
+                "id": "mark-77wxj5",
+                "name": "",
+                "symbol": "rectangle",
+                "x": 1232,
+                "y": 1408,
+                "width": 24,
+                "height": 24,
+                "shape": "ellipse",
+                "fill": "#00ff00"
+              },
+              {
+                "id": "mark-6bn8yn",
+                "name": "SMALL BOXES",
+                "symbol": "rectangle",
+                "x": 1264,
+                "y": 1400,
+                "width": 77,
+                "height": 13,
+                "shape": "text",
+                "align": "left",
+                "font": 11
+              },
+              {
+                "id": "mark-517whr",
+                "name": "RBV SB = 2,05",
+                "symbol": "rectangle",
+                "x": 1264,
+                "y": 1416,
+                "width": 77,
+                "height": 13,
+                "shape": "text",
+                "align": "left",
+                "font": 11
+              },
+              {
+                "id": "mark-5870wu",
+                "name": "",
+                "symbol": "rectangle",
+                "x": 1600,
+                "y": 1456,
+                "width": 88,
+                "height": 128,
+                "shape": "rectangle"
+              },
+              {
+                "id": "mark-18j55z",
+                "name": "Controlled inventory: Big COntainers full",
+                "symbol": "rectangle",
+                "x": 1616,
+                "y": 1488,
+                "width": 56,
+                "height": 24,
+                "artwork": "inventories-controlled-inventory-big-containers-full"
+              },
+              {
+                "id": "mark-ugtex7",
+                "name": "Controlled inventory: Big COntainers full",
+                "symbol": "rectangle",
+                "x": 1616,
+                "y": 1504,
+                "width": 56,
+                "height": 24,
+                "artwork": "inventories-controlled-inventory-big-containers-full"
+              },
+              {
+                "id": "mark-e33rq4",
+                "name": "Controlled inventory: Big COntainers full",
+                "symbol": "rectangle",
+                "x": 1616,
+                "y": 1480,
+                "width": 56,
+                "height": 24,
+                "artwork": "inventories-controlled-inventory-big-containers-full"
+              },
+              {
+                "id": "mark-10htsx",
+                "name": "Controlled inventory: Big COntainers full",
+                "symbol": "rectangle",
+                "x": 1616,
+                "y": 1528,
+                "width": 56,
+                "height": 24,
+                "artwork": "inventories-controlled-inventory-big-containers-full"
+              },
+              {
+                "id": "mark-9jy4gz",
+                "name": "Controlled inventory: Big COntainers full",
+                "symbol": "rectangle",
+                "x": 1616,
+                "y": 1552,
+                "width": 56,
+                "height": 24,
+                "artwork": "inventories-controlled-inventory-big-containers-full"
+              },
+              {
+                "id": "mark-geyl2b",
+                "name": "STOCK LV",
+                "symbol": "rectangle",
+                "x": 1624,
+                "y": 1457,
+                "width": 45,
+                "height": 11,
+                "shape": "text",
+                "font": 9
+              },
+              {
+                "id": "mark-vg1ww4",
+                "name": "transfert by Truck",
+                "symbol": "rectangle",
+                "x": 1240,
+                "y": 1494,
+                "width": 80,
+                "height": 28,
+                "artwork": "materials-truck-transfer",
+                "flip": true
+              },
+              {
+                "id": "mark-en9snt",
+                "name": "Controlled inventory: Big COntainers full",
+                "symbol": "rectangle",
+                "x": 1408,
+                "y": 1496,
+                "width": 56,
+                "height": 24,
+                "artwork": "inventories-controlled-inventory-big-containers-full"
+              },
+              {
+                "id": "mark-lgvodr",
+                "name": "Controlled inventory: Big COntainers empty",
+                "symbol": "rectangle",
+                "x": 1408,
+                "y": 1472,
+                "width": 56,
+                "height": 24,
+                "artwork": "inventories-controlled-inventory-big-containers-empty"
+              },
+              {
+                "id": "mark-ukglw5",
+                "name": "Big Container delivered by Forklift full",
+                "symbol": "rectangle",
+                "x": 1333.5,
+                "y": 1472,
+                "width": 53,
+                "height": 24,
+                "artwork": "material-big-container-delivered-by-forklift-full"
+              },
+              {
+                "id": "mark-yfkesp",
+                "name": "Big Container delivered by Forklift full",
+                "symbol": "rectangle",
+                "x": 1496,
+                "y": 1472,
+                "width": 53,
+                "height": 24,
+                "artwork": "material-big-container-delivered-by-forklift-full"
+              },
+              {
+                "id": "mark-l6323o",
+                "name": "",
+                "symbol": "rectangle",
+                "x": 1232,
+                "y": 1552,
+                "width": 24,
+                "height": 24,
+                "shape": "ellipse",
+                "fill": "#00b0f0"
+              },
+              {
+                "id": "mark-cx5lbr",
+                "name": "LARGE VOLUME",
+                "symbol": "rectangle",
+                "x": 1264,
+                "y": 1544,
+                "width": 86,
+                "height": 13,
+                "shape": "text",
+                "align": "left",
+                "font": 11
+              },
+              {
+                "id": "mark-jdxnis",
+                "name": "REV VL = 3,1",
+                "symbol": "rectangle",
+                "x": 1264,
+                "y": 1560,
+                "width": 67,
+                "height": 13,
+                "shape": "text",
+                "align": "left",
+                "font": 11
+              },
+              {
+                "id": "mark-z7kc9w",
+                "name": "",
+                "symbol": "rectangle",
+                "x": 1832,
+                "y": 1312,
+                "width": 144,
+                "height": 232,
+                "shape": "rectangle"
+              },
+              {
+                "id": "mark-5qz9aw",
+                "name": "SEQUENCING",
+                "symbol": "rectangle",
+                "x": 1872,
+                "y": 1320,
+                "width": 61,
+                "height": 11,
+                "shape": "text",
+                "font": 9
+              },
+              {
+                "id": "mark-sm1izl",
+                "name": "",
+                "symbol": "rectangle",
+                "x": 1890,
+                "y": 1443,
+                "width": 2,
+                "height": 80,
+                "shape": "line",
+                "fill": "none"
+              },
+              {
+                "id": "mark-h19ptj",
+                "name": "Operator",
+                "symbol": "rectangle",
+                "x": 1903,
+                "y": 1465,
+                "width": 22,
+                "height": 32,
+                "artwork": "process-operator"
+              },
+              {
+                "id": "mark-f0rt90",
+                "name": "Big Contailner or Large Volume full",
+                "symbol": "rectangle",
+                "x": 1850,
+                "y": 1483,
+                "width": 24,
+                "height": 18,
+                "artwork": "inventories-big-contailner-or-large-volume-full"
+              },
+              {
+                "id": "mark-5jezmi",
+                "name": "Big Contailner or Large Volume empty",
+                "symbol": "rectangle",
+                "x": 1850,
+                "y": 1459,
+                "width": 24,
+                "height": 18,
+                "artwork": "inventories-big-contailner-or-large-volume-empty"
+              },
+              {
+                "id": "mark-r354e6",
+                "name": "Supplier",
+                "symbol": "rectangle",
+                "x": 1200,
+                "y": 1680,
+                "width": 864,
+                "height": 264,
+                "artwork": "process-supplier"
+              },
+              {
+                "id": "mark-f82m5m",
+                "name": "Supplier",
+                "symbol": "rectangle",
+                "x": 1200,
+                "y": 2008,
+                "width": 864,
+                "height": 264,
+                "artwork": "process-supplier"
+              },
+              {
+                "id": "mark-uxmp7n",
+                "name": "PLASTIC SHOP\n",
+                "symbol": "rectangle",
+                "x": 1240,
+                "y": 1736,
+                "width": 164,
+                "height": 56,
+                "shape": "text",
+                "color": "#c5221f",
+                "align": "left",
+                "bold": true,
+                "font": 23
+              },
+              {
+                "id": "mark-u0lnts",
+                "name": "SUPPLIERS or (SIT/MULTILOG/BCUBE) BUY\n",
+                "symbol": "rectangle",
+                "x": 1240,
+                "y": 2064,
+                "width": 465,
+                "height": 56,
+                "shape": "text",
+                "color": "#c5221f",
+                "align": "left",
+                "bold": true,
+                "font": 23
+              },
+              {
+                "id": "mark-qloh32",
+                "name": "",
+                "symbol": "rectangle",
+                "x": 2457,
+                "y": 400,
+                "width": 88,
+                "height": 128,
+                "shape": "rectangle"
+              },
+              {
+                "id": "mark-7mny23",
+                "name": "Controlled inventory: Big COntainers full",
+                "symbol": "rectangle",
+                "x": 2472,
+                "y": 432,
+                "width": 56,
+                "height": 24,
+                "artwork": "inventories-controlled-inventory-big-containers-full"
+              },
+              {
+                "id": "mark-t6fh6u",
+                "name": "Controlled inventory: Big COntainers full",
+                "symbol": "rectangle",
+                "x": 2472,
+                "y": 448,
+                "width": 56,
+                "height": 24,
+                "artwork": "inventories-controlled-inventory-big-containers-full"
+              },
+              {
+                "id": "mark-hoinfd",
+                "name": "Controlled inventory: Big COntainers full",
+                "symbol": "rectangle",
+                "x": 2472,
+                "y": 424,
+                "width": 56,
+                "height": 24,
+                "artwork": "inventories-controlled-inventory-big-containers-full"
+              },
+              {
+                "id": "mark-xulks2",
+                "name": "Controlled inventory: Big COntainers full",
+                "symbol": "rectangle",
+                "x": 2472,
+                "y": 472,
+                "width": 56,
+                "height": 24,
+                "artwork": "inventories-controlled-inventory-big-containers-full"
+              },
+              {
+                "id": "mark-hv78r1",
+                "name": "Controlled inventory: Big COntainers full",
+                "symbol": "rectangle",
+                "x": 2472,
+                "y": 496,
+                "width": 56,
+                "height": 24,
+                "artwork": "inventories-controlled-inventory-big-containers-full"
+              },
+              {
+                "id": "mark-yfh9qi",
+                "name": "STOCK LV",
+                "symbol": "rectangle",
+                "x": 2480,
+                "y": 401,
+                "width": 45,
+                "height": 11,
+                "shape": "text",
+                "font": 9
+              },
+              {
+                "id": "mark-pjmriv",
+                "name": "",
+                "symbol": "rectangle",
+                "x": 2296,
+                "y": 424,
+                "width": 24,
+                "height": 24,
+                "shape": "ellipse",
+                "fill": "#00b0f0"
+              },
+              {
+                "id": "mark-k7vc10",
+                "name": "LARGE VOLUME",
+                "symbol": "rectangle",
+                "x": 2328,
+                "y": 416,
+                "width": 86,
+                "height": 13,
+                "shape": "text",
+                "align": "left",
+                "font": 11
+              },
+              {
+                "id": "mark-d09555",
+                "name": "REV VL = 0,2",
+                "symbol": "rectangle",
+                "x": 2328,
+                "y": 432,
+                "width": 68,
+                "height": 13,
+                "shape": "text",
+                "align": "left",
+                "font": 11
+              },
+              {
+                "id": "mark-k5qxjh",
+                "name": "",
+                "symbol": "rectangle",
+                "x": 2456,
+                "y": 936,
+                "width": 136,
+                "height": 104,
+                "shape": "rectangle"
+              },
+              {
+                "id": "mark-r0gxei",
+                "name": "Tugger train, small boxes full",
+                "symbol": "rectangle",
+                "x": 1472,
+                "y": 976,
+                "width": 177,
+                "height": 28,
+                "artwork": "material-tugger-train-sb-full"
+              },
+              {
+                "id": "mark-prt9ru",
+                "name": "PARKING STATION",
+                "symbol": "rectangle",
+                "x": 2480,
+                "y": 936,
+                "width": 82,
+                "height": 11,
+                "shape": "text",
+                "font": 9
+              },
+              {
+                "id": "mark-gbpavo",
+                "name": "Flat cart, small boxes full",
+                "symbol": "rectangle",
+                "x": 2472,
+                "y": 962,
+                "width": 48,
+                "height": 29,
+                "artwork": "material-flat-cart-sb-full"
+              },
+              {
+                "id": "mark-5s8q3q",
+                "name": "Flat cart, small boxes full",
+                "symbol": "rectangle",
+                "x": 2528,
+                "y": 962,
+                "width": 48,
+                "height": 29,
+                "artwork": "material-flat-cart-sb-full"
+              },
+              {
+                "id": "mark-n2fac9",
+                "name": "Flat cart, small boxes full",
+                "symbol": "rectangle",
+                "x": 2472,
+                "y": 999,
+                "width": 48,
+                "height": 29,
+                "artwork": "material-flat-cart-sb-full"
+              },
+              {
+                "id": "mark-arjd3u",
+                "name": "Flat cart, small boxes full",
+                "symbol": "rectangle",
+                "x": 2528,
+                "y": 999,
+                "width": 48,
+                "height": 29,
+                "artwork": "material-flat-cart-sb-full"
+              },
+              {
+                "id": "mark-7s3ncn",
+                "name": "",
+                "symbol": "rectangle",
+                "x": 2320,
+                "y": 1016,
+                "width": 24,
+                "height": 24,
+                "shape": "ellipse",
+                "fill": "#00ff00"
+              },
+              {
+                "id": "mark-shzh77",
+                "name": "SMALL BOXES",
+                "symbol": "rectangle",
+                "x": 2352,
+                "y": 1008,
+                "width": 77,
+                "height": 13,
+                "shape": "text",
+                "align": "left",
+                "font": 11
+              },
+              {
+                "id": "mark-7xbv0n",
+                "name": "RBV SB = 8,58",
+                "symbol": "rectangle",
+                "x": 2352,
+                "y": 1024,
+                "width": 77,
+                "height": 13,
+                "shape": "text",
+                "align": "left",
+                "font": 11
+              },
+              {
+                "id": "mark-q843ti",
+                "name": "Roll",
+                "symbol": "rectangle",
+                "x": 1912,
+                "y": 1384,
+                "width": 28,
+                "height": 32,
+                "artwork": "material-roll"
+              },
+              {
+                "id": "mark-tls6a2",
+                "name": "Screen",
+                "symbol": "rectangle",
+                "x": 1864,
+                "y": 1387,
+                "width": 32,
+                "height": 28,
+                "artwork": "information-screen"
+              },
+              {
+                "id": "mark-jdb4oi",
+                "name": "FAKIR",
+                "symbol": "rectangle",
+                "x": 1891,
+                "y": 1345,
+                "width": 24,
+                "height": 10,
+                "shape": "text",
+                "color": "#00b0f0",
+                "font": 8
+              },
+              {
+                "id": "mark-e9yfe6",
+                "name": "",
+                "symbol": "rectangle",
+                "x": 1903,
+                "y": 1365,
+                "width": 2,
+                "height": 16,
+                "shape": "line",
+                "fill": "none",
+                "border": "#00b0f0",
+                "arrow": "end"
+              },
+              {
+                "id": "mark-hgtypn",
+                "name": "",
+                "symbol": "rectangle",
+                "x": 3008,
+                "y": 752,
+                "width": 144,
+                "height": 232,
+                "shape": "rectangle"
+              },
+              {
+                "id": "mark-8sqw13",
+                "name": "SEQUENCING",
+                "symbol": "rectangle",
+                "x": 3048,
+                "y": 760,
+                "width": 61,
+                "height": 11,
+                "shape": "text",
+                "font": 9
+              },
+              {
+                "id": "mark-kvvptm",
+                "name": "",
+                "symbol": "rectangle",
+                "x": 3066,
+                "y": 883,
+                "width": 2,
+                "height": 80,
+                "shape": "line",
+                "fill": "none"
+              },
+              {
+                "id": "mark-02n266",
+                "name": "Operator",
+                "symbol": "rectangle",
+                "x": 3079,
+                "y": 905,
+                "width": 22,
+                "height": 32,
+                "artwork": "process-operator"
+              },
+              {
+                "id": "mark-jj0ulf",
+                "name": "Big Contailner or Large Volume full",
+                "symbol": "rectangle",
+                "x": 3026,
+                "y": 923,
+                "width": 24,
+                "height": 18,
+                "artwork": "inventories-big-contailner-or-large-volume-full"
+              },
+              {
+                "id": "mark-uacmgr",
+                "name": "Big Contailner or Large Volume empty",
+                "symbol": "rectangle",
+                "x": 3026,
+                "y": 899,
+                "width": 24,
+                "height": 18,
+                "artwork": "inventories-big-contailner-or-large-volume-empty"
+              },
+              {
+                "id": "mark-xcm0pw",
+                "name": "Roll",
+                "symbol": "rectangle",
+                "x": 3088,
+                "y": 824,
+                "width": 28,
+                "height": 32,
+                "artwork": "material-roll"
+              },
+              {
+                "id": "mark-selco7",
+                "name": "Screen",
+                "symbol": "rectangle",
+                "x": 3040,
+                "y": 827,
+                "width": 32,
+                "height": 28,
+                "artwork": "information-screen"
+              },
+              {
+                "id": "mark-mb1dlo",
+                "name": "FAKIR",
+                "symbol": "rectangle",
+                "x": 3067,
+                "y": 785,
+                "width": 24,
+                "height": 10,
+                "shape": "text",
+                "color": "#00b0f0",
+                "font": 8
+              },
+              {
+                "id": "mark-8b2m6d",
+                "name": "",
+                "symbol": "rectangle",
+                "x": 3079,
+                "y": 805,
+                "width": 2,
+                "height": 16,
+                "shape": "line",
+                "fill": "none",
+                "border": "#00b0f0",
+                "arrow": "end"
+              },
+              {
+                "id": "mark-j57zf1",
+                "name": "Tugger train, frame",
+                "symbol": "rectangle",
+                "x": 3168,
+                "y": 824,
+                "width": 132,
+                "height": 29,
+                "artwork": "material-tugger-train-frame"
+              },
+              {
+                "id": "mark-q7w3ca",
+                "name": "Frame cart",
+                "symbol": "rectangle",
+                "x": 3108,
+                "y": 906,
+                "width": 32,
+                "height": 32,
+                "artwork": "material-frame-cart"
+              },
+              {
+                "id": "mark-mxs1gz",
+                "name": "Frame cart",
+                "symbol": "rectangle",
+                "x": 1932,
+                "y": 1465,
+                "width": 32,
+                "height": 32,
+                "artwork": "material-frame-cart"
+              },
+              {
+                "id": "mark-f8s00a",
+                "name": "",
+                "symbol": "rectangle",
+                "x": 3008,
+                "y": 440,
+                "width": 144,
+                "height": 232,
+                "shape": "rectangle"
+              },
+              {
+                "id": "mark-bzuxek",
+                "name": "KITTING",
+                "symbol": "rectangle",
+                "x": 3062,
+                "y": 448,
+                "width": 37,
+                "height": 11,
+                "shape": "text",
+                "font": 9
+              },
+              {
+                "id": "mark-mnzkql",
+                "name": "",
+                "symbol": "rectangle",
+                "x": 3066,
+                "y": 571,
+                "width": 2,
+                "height": 80,
+                "shape": "line",
+                "fill": "none"
+              },
+              {
+                "id": "mark-38msgn",
+                "name": "Operator",
+                "symbol": "rectangle",
+                "x": 3079,
+                "y": 593,
+                "width": 22,
+                "height": 32,
+                "artwork": "process-operator"
+              },
+              {
+                "id": "mark-dsjnoc",
+                "name": "Big Contailner or Large Volume full",
+                "symbol": "rectangle",
+                "x": 3026,
+                "y": 611,
+                "width": 24,
+                "height": 18,
+                "artwork": "inventories-big-contailner-or-large-volume-full"
+              },
+              {
+                "id": "mark-5te8zn",
+                "name": "Big Contailner or Large Volume empty",
+                "symbol": "rectangle",
+                "x": 3026,
+                "y": 587,
+                "width": 24,
+                "height": 18,
+                "artwork": "inventories-big-contailner-or-large-volume-empty"
+              },
+              {
+                "id": "mark-3fliwj",
+                "name": "Roll",
+                "symbol": "rectangle",
+                "x": 3088,
+                "y": 512,
+                "width": 28,
+                "height": 32,
+                "artwork": "material-roll"
+              },
+              {
+                "id": "mark-djj6ib",
+                "name": "Screen",
+                "symbol": "rectangle",
+                "x": 3040,
+                "y": 515,
+                "width": 32,
+                "height": 28,
+                "artwork": "information-screen"
+              },
+              {
+                "id": "mark-ugra7s",
+                "name": "FAKIR",
+                "symbol": "rectangle",
+                "x": 3067,
+                "y": 473,
+                "width": 24,
+                "height": 10,
+                "shape": "text",
+                "color": "#00b0f0",
+                "font": 8
+              },
+              {
+                "id": "mark-tci86w",
+                "name": "",
+                "symbol": "rectangle",
+                "x": 3079,
+                "y": 493,
+                "width": 2,
+                "height": 16,
+                "shape": "line",
+                "fill": "none",
+                "border": "#00b0f0",
+                "arrow": "end"
+              },
+              {
+                "id": "mark-b73otg",
+                "name": "Frame cart",
+                "symbol": "rectangle",
+                "x": 3108,
+                "y": 906,
+                "width": 32,
+                "height": 32,
+                "artwork": "material-frame-cart"
+              },
+              {
+                "id": "mark-qsr6ix",
+                "name": "Frame cart",
+                "symbol": "rectangle",
+                "x": 3112,
+                "y": 595,
+                "width": 32,
+                "height": 32,
+                "artwork": "material-frame-cart"
+              },
+              {
+                "id": "mark-sph6yt",
+                "name": "Tugger train, frame",
+                "symbol": "rectangle",
+                "x": 3168,
+                "y": 580,
+                "width": 132,
+                "height": 29,
+                "artwork": "material-tugger-train-frame"
+              },
+              {
+                "id": "mark-c7u1aa",
+                "name": "",
+                "symbol": "rectangle",
+                "x": 3176,
+                "y": 440,
+                "width": 352,
+                "height": 96,
+                "shape": "rectangle",
+                "radius": 48
+              },
+              {
+                "id": "mark-lb8npt",
+                "name": "Frame cart",
+                "symbol": "rectangle",
+                "x": 3200,
+                "y": 520,
+                "width": 32,
+                "height": 32,
+                "artwork": "material-frame-cart"
+              },
+              {
+                "id": "mark-gj18ry",
+                "name": "Frame cart",
+                "symbol": "rectangle",
+                "x": 3200,
+                "y": 424,
+                "width": 32,
+                "height": 32,
+                "artwork": "material-frame-cart"
+              },
+              {
+                "id": "mark-j2fu0i",
+                "name": "Frame cart",
+                "symbol": "rectangle",
+                "x": 3336,
+                "y": 520,
+                "width": 32,
+                "height": 32,
+                "artwork": "material-frame-cart"
+              },
+              {
+                "id": "mark-2oh9nd",
+                "name": "Frame cart",
+                "symbol": "rectangle",
+                "x": 3336,
+                "y": 424,
+                "width": 32,
+                "height": 32,
+                "artwork": "material-frame-cart"
+              },
+              {
+                "id": "mark-vb7y3q",
+                "name": "Frame cart",
+                "symbol": "rectangle",
+                "x": 3472,
+                "y": 520,
+                "width": 32,
+                "height": 32,
+                "artwork": "material-frame-cart"
+              },
+              {
+                "id": "mark-622d92",
+                "name": "Frame cart",
+                "symbol": "rectangle",
+                "x": 3472,
+                "y": 424,
+                "width": 32,
+                "height": 32,
+                "artwork": "material-frame-cart"
+              },
+              {
+                "id": "mark-el0tty",
+                "name": "Tugger cart, small boxes full",
+                "symbol": "rectangle",
+                "x": 2616,
+                "y": 912,
+                "width": 80,
+                "height": 30,
+                "artwork": "material-tugger-cart-sb-full"
+              },
+              {
+                "id": "mark-zhjrpx",
+                "name": "Tugger cart, small boxes full",
+                "symbol": "rectangle",
+                "x": 2616,
+                "y": 976,
+                "width": 80,
+                "height": 30,
+                "artwork": "material-tugger-cart-sb-full"
+              },
+              {
+                "id": "mark-ifxwb6",
+                "name": "Tugger cart, small boxes full",
+                "symbol": "rectangle",
+                "x": 2552,
+                "y": 608,
+                "width": 80,
+                "height": 30,
+                "artwork": "material-tugger-cart-sb-full"
+              },
+              {
+                "id": "mark-em5l5j",
+                "name": "Big Container delivered by Forklift full",
+                "symbol": "rectangle",
+                "x": 2559,
+                "y": 460,
+                "width": 53,
+                "height": 24,
+                "artwork": "material-big-container-delivered-by-forklift-full"
+              },
+              {
+                "id": "mark-9cgn3z",
+                "name": "Tugger train, frame",
+                "symbol": "rectangle",
+                "x": 2122,
+                "y": 1351,
+                "width": 132,
+                "height": 29,
+                "artwork": "material-tugger-train-frame"
+              },
+              {
+                "id": "mark-h75hj4",
+                "name": "Tugger train, frame",
+                "symbol": "rectangle",
+                "x": 2120,
+                "y": 1736,
+                "width": 132,
+                "height": 29,
+                "artwork": "material-tugger-train-frame"
+              },
+              {
+                "id": "mark-olit0y",
+                "name": "Supplier",
+                "symbol": "rectangle",
+                "x": 2968,
+                "y": 1776,
+                "width": 288,
+                "height": 280,
+                "artwork": "process-supplier"
+              },
+              {
+                "id": "mark-bixu4p",
+                "name": "PAINT SHOP\n",
+                "symbol": "rectangle",
+                "x": 2987,
+                "y": 1813,
+                "width": 136,
+                "height": 56,
+                "shape": "text",
+                "color": "#c5221f",
+                "align": "left",
+                "bold": true,
+                "font": 23
+              },
+              {
+                "id": "mark-xuvwnd",
+                "name": "",
+                "symbol": "rectangle",
+                "x": 3104,
+                "y": 1856,
+                "width": 144,
+                "height": 192,
+                "shape": "rectangle"
+              },
+              {
+                "id": "mark-24iryo",
+                "name": "SEQUENCING",
+                "symbol": "rectangle",
+                "x": 3138,
+                "y": 1862,
+                "width": 73,
+                "height": 13,
+                "shape": "text",
+                "font": 11
+              },
+              {
+                "id": "mark-yjg5r6",
+                "name": "",
+                "symbol": "rectangle",
+                "x": 3163,
+                "y": 1954,
+                "width": 2,
+                "height": 80,
+                "shape": "line",
+                "fill": "none"
+              },
+              {
+                "id": "mark-ea3exi",
+                "name": "Operator",
+                "symbol": "rectangle",
+                "x": 3176,
+                "y": 1976,
+                "width": 22,
+                "height": 32,
+                "artwork": "process-operator"
+              },
+              {
+                "id": "mark-3k660q",
+                "name": "Big Contailner or Large Volume full",
+                "symbol": "rectangle",
+                "x": 3123,
+                "y": 1994,
+                "width": 24,
+                "height": 18,
+                "artwork": "inventories-big-contailner-or-large-volume-full"
+              },
+              {
+                "id": "mark-ebhst2",
+                "name": "Big Contailner or Large Volume empty",
+                "symbol": "rectangle",
+                "x": 3123,
+                "y": 1970,
+                "width": 24,
+                "height": 18,
+                "artwork": "inventories-big-contailner-or-large-volume-empty"
+              },
+              {
+                "id": "mark-wayex7",
+                "name": "Roll",
+                "symbol": "rectangle",
+                "x": 3184,
+                "y": 1909,
+                "width": 28,
+                "height": 32,
+                "artwork": "material-roll"
+              },
+              {
+                "id": "mark-yyhgxw",
+                "name": "Screen",
+                "symbol": "rectangle",
+                "x": 3136,
+                "y": 1912,
+                "width": 32,
+                "height": 28,
+                "artwork": "information-screen"
+              },
+              {
+                "id": "mark-1gzwrn",
+                "name": "FAKIR",
+                "symbol": "rectangle",
+                "x": 3163,
+                "y": 1878,
+                "width": 24,
+                "height": 10,
+                "shape": "text",
+                "color": "#00b0f0",
+                "font": 8
+              },
+              {
+                "id": "mark-zei4jr",
+                "name": "",
+                "symbol": "rectangle",
+                "x": 3175,
+                "y": 1900,
+                "width": 2,
+                "height": 8,
+                "shape": "line",
+                "fill": "none",
+                "border": "#00b0f0",
+                "arrow": "end"
+              },
+              {
+                "id": "mark-qw49b8",
+                "name": "Frame cart",
+                "symbol": "rectangle",
+                "x": 3205,
+                "y": 1977,
+                "width": 32,
+                "height": 32,
+                "artwork": "material-frame-cart"
+              },
+              {
+                "id": "mark-7kxllf",
+                "name": "Bumpers to be painted",
+                "symbol": "rectangle",
+                "x": 2451,
+                "y": 1910,
+                "width": 120,
+                "height": 13,
+                "shape": "text",
+                "color": "#00b0f0",
+                "font": 11
+              },
+              {
+                "id": "mark-qnbiap",
+                "name": "Dashboard and Fuel tank",
+                "symbol": "rectangle",
+                "x": 2564,
+                "y": 1723,
+                "width": 131,
+                "height": 13,
+                "shape": "text",
+                "color": "#00b0f0",
+                "font": 11
+              },
+              {
+                "id": "mark-03bblp",
+                "name": "",
+                "symbol": "rectangle",
+                "x": 2982,
+                "y": 1905,
+                "width": 112,
+                "height": 72,
+                "shape": "rectangle"
+              },
+              {
+                "id": "mark-zpaxct",
+                "name": "Painting",
+                "symbol": "rectangle",
+                "x": 3011,
+                "y": 1931,
+                "width": 53,
+                "height": 17,
+                "shape": "text"
+              },
+              {
+                "id": "mark-ts3aqn",
+                "name": "Tugger cart, small boxes full",
+                "symbol": "rectangle",
+                "x": 2168,
+                "y": 1856,
+                "width": 80,
+                "height": 30,
+                "artwork": "material-tugger-cart-sb-full"
+              },
+              {
+                "id": "mark-ifwmis",
+                "name": "Bumpers not to be painted",
+                "symbol": "rectangle",
+                "x": 2380,
+                "y": 1990,
+                "width": 140,
+                "height": 13,
+                "shape": "text",
+                "color": "#00b0f0",
+                "font": 11
+              },
+              {
+                "id": "mark-qt0zdg",
+                "name": "JIT / KANBAN",
+                "symbol": "rectangle",
+                "x": 2169,
+                "y": 1828,
+                "width": 72,
+                "height": 13,
+                "shape": "text",
+                "color": "#00b0f0",
+                "font": 11
+              },
+              {
+                "id": "mark-wm8mj2",
+                "name": "JIS 1 (if produced in JIS)\nJIS 2 (if sequenced)\n",
+                "symbol": "rectangle",
+                "x": 2123,
+                "y": 1693,
+                "width": 128,
+                "height": 30,
+                "shape": "text",
+                "color": "#00b0f0",
+                "align": "left",
+                "font": 11,
+                "leading": 0.95
+              },
+              {
+                "id": "mark-ckz7on",
+                "name": "Tugger train, frame",
+                "symbol": "rectangle",
+                "x": 2120,
+                "y": 2064,
+                "width": 132,
+                "height": 29,
+                "artwork": "material-tugger-train-frame"
+              },
+              {
+                "id": "mark-feq8vb",
+                "name": "Tugger cart, small boxes full",
+                "symbol": "rectangle",
+                "x": 2168,
+                "y": 2136,
+                "width": 80,
+                "height": 30,
+                "artwork": "material-tugger-cart-sb-full"
+              },
+              {
+                "id": "mark-zckb0g",
+                "name": "Tugger cart, small boxes full",
+                "symbol": "rectangle",
+                "x": 2168,
+                "y": 2208,
+                "width": 80,
+                "height": 30,
+                "artwork": "material-tugger-cart-sb-full"
+              },
+              {
+                "id": "mark-k242r0",
+                "name": "",
+                "symbol": "rectangle",
+                "x": 2713,
+                "y": 2168,
+                "width": 88,
+                "height": 128,
+                "shape": "rectangle"
+              },
+              {
+                "id": "mark-8yufly",
+                "name": "Controlled inventory: Big COntainers full",
+                "symbol": "rectangle",
+                "x": 2730,
+                "y": 2219,
+                "width": 56,
+                "height": 24,
+                "artwork": "inventories-controlled-inventory-big-containers-full"
+              },
+              {
+                "id": "mark-mb44jc",
+                "name": "Controlled inventory: Big COntainers full",
+                "symbol": "rectangle",
+                "x": 2730,
+                "y": 2235,
+                "width": 56,
+                "height": 24,
+                "artwork": "inventories-controlled-inventory-big-containers-full"
+              },
+              {
+                "id": "mark-n24qw4",
+                "name": "Controlled inventory: Big COntainers full",
+                "symbol": "rectangle",
+                "x": 2730,
+                "y": 2211,
+                "width": 56,
+                "height": 24,
+                "artwork": "inventories-controlled-inventory-big-containers-full"
+              },
+              {
+                "id": "mark-0c2mnx",
+                "name": "Controlled inventory: Big COntainers full",
+                "symbol": "rectangle",
+                "x": 2730,
+                "y": 2259,
+                "width": 56,
+                "height": 24,
+                "artwork": "inventories-controlled-inventory-big-containers-full"
+              },
+              {
+                "id": "mark-z5nxfu",
+                "name": "STOCK\n1 day\n",
+                "symbol": "rectangle",
+                "x": 2744,
+                "y": 2177,
+                "width": 32,
+                "height": 15,
+                "shape": "text",
+                "font": 9,
+                "leading": 0.65
+              },
+              {
+                "id": "mark-i336ti",
+                "name": "",
+                "symbol": "rectangle",
+                "x": 3016,
+                "y": 2168,
+                "width": 144,
+                "height": 192,
+                "shape": "rectangle"
+              },
+              {
+                "id": "mark-8ulh1y",
+                "name": "FLASHING AND\nSEQUENCING",
+                "symbol": "rectangle",
+                "x": 3046,
+                "y": 2174,
+                "width": 82,
+                "height": 14,
+                "shape": "text",
+                "font": 11,
+                "leading": 0.65
+              },
+              {
+                "id": "mark-80cwf6",
+                "name": "",
+                "symbol": "rectangle",
+                "x": 3075,
+                "y": 2266,
+                "width": 2,
+                "height": 80,
+                "shape": "line",
+                "fill": "none"
+              },
+              {
+                "id": "mark-qe54sp",
+                "name": "Operator",
+                "symbol": "rectangle",
+                "x": 3088,
+                "y": 2288,
+                "width": 22,
+                "height": 32,
+                "artwork": "process-operator"
+              },
+              {
+                "id": "mark-wvij69",
+                "name": "Big Contailner or Large Volume full",
+                "symbol": "rectangle",
+                "x": 3035,
+                "y": 2306,
+                "width": 24,
+                "height": 18,
+                "artwork": "inventories-big-contailner-or-large-volume-full"
+              },
+              {
+                "id": "mark-dq9xwk",
+                "name": "Big Contailner or Large Volume empty",
+                "symbol": "rectangle",
+                "x": 3035,
+                "y": 2282,
+                "width": 24,
+                "height": 18,
+                "artwork": "inventories-big-contailner-or-large-volume-empty"
+              },
+              {
+                "id": "mark-hmywrc",
+                "name": "Roll",
+                "symbol": "rectangle",
+                "x": 3096,
+                "y": 2221,
+                "width": 28,
+                "height": 32,
+                "artwork": "material-roll"
+              },
+              {
+                "id": "mark-32utb2",
+                "name": "Screen",
+                "symbol": "rectangle",
+                "x": 3048,
+                "y": 2224,
+                "width": 32,
+                "height": 28,
+                "artwork": "information-screen"
+              },
+              {
+                "id": "mark-my5d84",
+                "name": "FAKIR",
+                "symbol": "rectangle",
+                "x": 3075,
+                "y": 2194,
+                "width": 24,
+                "height": 10,
+                "shape": "text",
+                "color": "#00b0f0",
+                "font": 8
+              },
+              {
+                "id": "mark-gpnn5x",
+                "name": "",
+                "symbol": "rectangle",
+                "x": 3087,
+                "y": 2212,
+                "width": 2,
+                "height": 8,
+                "shape": "line",
+                "fill": "none",
+                "border": "#00b0f0",
+                "arrow": "end"
+              },
+              {
+                "id": "mark-xqlcbi",
+                "name": "Frame cart",
+                "symbol": "rectangle",
+                "x": 3117,
+                "y": 2289,
+                "width": 32,
+                "height": 32,
+                "artwork": "material-frame-cart"
+              },
+              {
+                "id": "mark-lbh4qa",
+                "name": "Tugger train, frame",
+                "symbol": "rectangle",
+                "x": 2842,
+                "y": 2183,
+                "width": 132,
+                "height": 29,
+                "artwork": "material-tugger-train-frame"
+              },
+              {
+                "id": "mark-8hrhl3",
+                "name": "BATTERY PHEV",
+                "symbol": "rectangle",
+                "x": 2867,
+                "y": 2232,
+                "width": 82,
+                "height": 13,
+                "shape": "text",
+                "color": "#00b0f0",
+                "font": 11
+              },
+              {
+                "id": "mark-3pvxlz",
+                "name": "Tugger train, frame",
+                "symbol": "rectangle",
+                "x": 3184,
+                "y": 2184,
+                "width": 132,
+                "height": 29,
+                "artwork": "material-tugger-train-frame"
+              },
+              {
+                "id": "mark-dzdx41",
+                "name": "BATTERY PHEV",
+                "symbol": "rectangle",
+                "x": 3209,
+                "y": 2233,
+                "width": 82,
+                "height": 13,
+                "shape": "text",
+                "color": "#00b0f0",
+                "font": 11
+              },
+              {
+                "id": "mark-zfddwl",
+                "name": "transfert by Truck",
+                "symbol": "rectangle",
+                "x": 538,
+                "y": 448,
+                "width": 80,
+                "height": 28,
+                "artwork": "materials-truck-transfer"
+              },
+              {
+                "id": "mark-gj5h9v",
+                "name": "transfert by Truck",
+                "symbol": "rectangle",
+                "x": 656,
+                "y": 544,
+                "width": 80,
+                "height": 28,
+                "artwork": "materials-truck-transfer"
+              },
+              {
+                "id": "mark-ce0gh4",
+                "name": "",
+                "symbol": "rectangle",
+                "x": 2297,
+                "y": 2712,
+                "width": 24,
+                "height": 24,
+                "shape": "ellipse",
+                "fill": "#00b0f0"
+              },
+              {
+                "id": "mark-htwww4",
+                "name": "LARGE VOLUME",
+                "symbol": "rectangle",
+                "x": 2329,
+                "y": 2704,
+                "width": 86,
+                "height": 13,
+                "shape": "text",
+                "align": "left",
+                "font": 11
+              },
+              {
+                "id": "mark-isccca",
+                "name": "REV VL = 3,17",
+                "symbol": "rectangle",
+                "x": 2329,
+                "y": 2720,
+                "width": 73,
+                "height": 13,
+                "shape": "text",
+                "align": "left",
+                "font": 11
+              },
+              {
+                "id": "mark-yw239s",
+                "name": "transfert by Truck",
+                "symbol": "rectangle",
+                "x": 2297,
+                "y": 2648,
+                "width": 80,
+                "height": 28,
+                "artwork": "materials-truck-transfer",
+                "flip": true
+              },
+              {
+                "id": "mark-w54w7l",
+                "name": "Controlled inventory: Big COntainers full",
+                "symbol": "rectangle",
+                "x": 2465,
+                "y": 2648,
+                "width": 56,
+                "height": 24,
+                "artwork": "inventories-controlled-inventory-big-containers-full"
+              },
+              {
+                "id": "mark-5frk3w",
+                "name": "Controlled inventory: Big COntainers empty",
+                "symbol": "rectangle",
+                "x": 2465,
+                "y": 2624,
+                "width": 56,
+                "height": 24,
+                "artwork": "inventories-controlled-inventory-big-containers-empty"
+              },
+              {
+                "id": "mark-altee8",
+                "name": "Big Container delivered by Forklift full",
+                "symbol": "rectangle",
+                "x": 2390.5,
+                "y": 2624,
+                "width": 53,
+                "height": 24,
+                "artwork": "material-big-container-delivered-by-forklift-full"
+              },
+              {
+                "id": "mark-y4n076",
+                "name": "",
+                "symbol": "rectangle",
+                "x": 2657,
+                "y": 2584,
+                "width": 88,
+                "height": 128,
+                "shape": "rectangle"
+              },
+              {
+                "id": "mark-i5y89a",
+                "name": "Controlled inventory: Big COntainers full",
+                "symbol": "rectangle",
+                "x": 2672,
+                "y": 2616,
+                "width": 56,
+                "height": 24,
+                "artwork": "inventories-controlled-inventory-big-containers-full"
+              },
+              {
+                "id": "mark-94dial",
+                "name": "Controlled inventory: Big COntainers full",
+                "symbol": "rectangle",
+                "x": 2672,
+                "y": 2632,
+                "width": 56,
+                "height": 24,
+                "artwork": "inventories-controlled-inventory-big-containers-full"
+              },
+              {
+                "id": "mark-gaq41k",
+                "name": "Controlled inventory: Big COntainers full",
+                "symbol": "rectangle",
+                "x": 2672,
+                "y": 2608,
+                "width": 56,
+                "height": 24,
+                "artwork": "inventories-controlled-inventory-big-containers-full"
+              },
+              {
+                "id": "mark-ofdleg",
+                "name": "Controlled inventory: Big COntainers full",
+                "symbol": "rectangle",
+                "x": 2672,
+                "y": 2656,
+                "width": 56,
+                "height": 24,
+                "artwork": "inventories-controlled-inventory-big-containers-full"
+              },
+              {
+                "id": "mark-b25u20",
+                "name": "Controlled inventory: Big COntainers full",
+                "symbol": "rectangle",
+                "x": 2672,
+                "y": 2680,
+                "width": 56,
+                "height": 24,
+                "artwork": "inventories-controlled-inventory-big-containers-full"
+              },
+              {
+                "id": "mark-aibz0h",
+                "name": "STOCK LV",
+                "symbol": "rectangle",
+                "x": 2680,
+                "y": 2585,
+                "width": 45,
+                "height": 11,
+                "shape": "text",
+                "font": 9
+              },
+              {
+                "id": "mark-8njela",
+                "name": "Big Container delivered by Forklift full",
+                "symbol": "rectangle",
+                "x": 2553,
+                "y": 2624,
+                "width": 53,
+                "height": 24,
+                "artwork": "material-big-container-delivered-by-forklift-full"
+              },
+              {
+                "id": "mark-92e9pa",
+                "name": "",
+                "symbol": "rectangle",
+                "x": 2659,
+                "y": 2384,
+                "width": 88,
+                "height": 128,
+                "shape": "rectangle"
+              },
+              {
+                "id": "mark-yvykpf",
+                "name": "STOCK SB",
+                "symbol": "rectangle",
+                "x": 2683,
+                "y": 2384,
+                "width": 47,
+                "height": 11,
+                "shape": "text",
+                "font": 9
+              },
+              {
+                "id": "mark-pticyg",
+                "name": "Small Boxes (Pallet) full",
+                "symbol": "rectangle",
+                "x": 2670,
+                "y": 2408,
+                "width": 20,
+                "height": 19,
+                "artwork": "inventories-small-boxes-pallet-full"
+              },
+              {
+                "id": "mark-ia3ohl",
+                "name": "Small Boxes (Pallet) full",
+                "symbol": "rectangle",
+                "x": 2694,
+                "y": 2408,
+                "width": 20,
+                "height": 19,
+                "artwork": "inventories-small-boxes-pallet-full"
+              },
+              {
+                "id": "mark-4jwkuf",
+                "name": "Small Boxes (Pallet) full",
+                "symbol": "rectangle",
+                "x": 2718,
+                "y": 2408,
+                "width": 20,
+                "height": 19,
+                "artwork": "inventories-small-boxes-pallet-full"
+              },
+              {
+                "id": "mark-03dbt6",
+                "name": "Small Boxes (Pallet) full",
+                "symbol": "rectangle",
+                "x": 2718,
+                "y": 2432,
+                "width": 20,
+                "height": 19,
+                "artwork": "inventories-small-boxes-pallet-full"
+              },
+              {
+                "id": "mark-kg0rd8",
+                "name": "Small Boxes (Pallet) full",
+                "symbol": "rectangle",
+                "x": 2670,
+                "y": 2432,
+                "width": 20,
+                "height": 19,
+                "artwork": "inventories-small-boxes-pallet-full"
+              },
+              {
+                "id": "mark-0i0dys",
+                "name": "Small Boxes (Pallet) full",
+                "symbol": "rectangle",
+                "x": 2694,
+                "y": 2432,
+                "width": 20,
+                "height": 19,
+                "artwork": "inventories-small-boxes-pallet-full"
+              },
+              {
+                "id": "mark-wr5xtu",
+                "name": "Small Boxes (Pallet) full",
+                "symbol": "rectangle",
+                "x": 2670,
+                "y": 2456,
+                "width": 20,
+                "height": 19,
+                "artwork": "inventories-small-boxes-pallet-full"
+              },
+              {
+                "id": "mark-loh77d",
+                "name": "Small Boxes (Pallet) full",
+                "symbol": "rectangle",
+                "x": 2694,
+                "y": 2456,
+                "width": 20,
+                "height": 19,
+                "artwork": "inventories-small-boxes-pallet-full"
+              },
+              {
+                "id": "mark-us0v3l",
+                "name": "Small Boxes (Pallet) full",
+                "symbol": "rectangle",
+                "x": 2718,
+                "y": 2456,
+                "width": 20,
+                "height": 19,
+                "artwork": "inventories-small-boxes-pallet-full"
+              },
+              {
+                "id": "mark-5v4z0q",
+                "name": "Small Boxes (Pallet) full",
+                "symbol": "rectangle",
+                "x": 2718,
+                "y": 2480,
+                "width": 20,
+                "height": 19,
+                "artwork": "inventories-small-boxes-pallet-full"
+              },
+              {
+                "id": "mark-o5nrrw",
+                "name": "Small Boxes (Pallet) full",
+                "symbol": "rectangle",
+                "x": 2670,
+                "y": 2480,
+                "width": 20,
+                "height": 19,
+                "artwork": "inventories-small-boxes-pallet-full"
+              },
+              {
+                "id": "mark-hvqlmq",
+                "name": "Small Boxes (Pallet) full",
+                "symbol": "rectangle",
+                "x": 2694,
+                "y": 2480,
+                "width": 20,
+                "height": 19,
+                "artwork": "inventories-small-boxes-pallet-full"
+              },
+              {
+                "id": "mark-sekgwf",
+                "name": "Controlled inventory: Big COntainers empty",
+                "symbol": "rectangle",
+                "x": 2464,
+                "y": 2401,
+                "width": 56,
+                "height": 26,
+                "artwork": "inventories-controlled-inventory-big-containers-empty",
+                "flip": true
+              },
+              {
+                "id": "mark-n8fb3m",
+                "name": "transfert by Truck",
+                "symbol": "rectangle",
+                "x": 2296,
+                "y": 2425,
+                "width": 80,
+                "height": 28,
+                "artwork": "materials-truck-transfer",
+                "flip": true
+              },
+              {
+                "id": "mark-pi6n8r",
+                "name": "Controlled inventory: Big COntainers empty",
+                "symbol": "rectangle",
+                "x": 2464,
+                "y": 2427,
+                "width": 56,
+                "height": 26,
+                "artwork": "inventories-controlled-inventory-big-containers-empty",
+                "flip": true
+              },
+              {
+                "id": "mark-d6y60l",
+                "name": "Small Boxes (Pallet) full",
+                "symbol": "rectangle",
+                "x": 2496,
+                "y": 2432,
+                "width": 20,
+                "height": 19,
+                "artwork": "inventories-small-boxes-pallet-full"
+              },
+              {
+                "id": "mark-73a31s",
+                "name": "Small Boxes (Pallet) full",
+                "symbol": "rectangle",
+                "x": 2496,
+                "y": 2404,
+                "width": 20,
+                "height": 19,
+                "artwork": "inventories-small-boxes-pallet-full"
+              },
+              {
+                "id": "mark-maiqpj",
+                "name": "Small Boxes (Pallet) full",
+                "symbol": "rectangle",
+                "x": 2469,
+                "y": 2404,
+                "width": 20,
+                "height": 19,
+                "artwork": "inventories-small-boxes-pallet-full"
+              },
+              {
+                "id": "mark-xcjpi5",
+                "name": "Visual Information Flow",
+                "symbol": "rectangle",
+                "x": 2408,
+                "y": 2359,
+                "width": 32,
+                "height": 11,
+                "artwork": "information-visual-information-flow"
+              },
+              {
+                "id": "mark-3mezbo",
+                "name": "man-handled transfert",
+                "symbol": "rectangle",
+                "x": 2392,
+                "y": 2375,
+                "width": 16,
+                "height": 24,
+                "artwork": "materials-man-transfer"
+              },
+              {
+                "id": "mark-sdlt1z",
+                "name": "Small Boxes delivered by Forklift full",
+                "symbol": "rectangle",
+                "x": 2385,
+                "y": 2408,
+                "width": 58,
+                "height": 23,
+                "artwork": "materials-forklift-sb-full"
+              },
+              {
+                "id": "mark-638c4c",
+                "name": "",
+                "symbol": "rectangle",
+                "x": 2296,
+                "y": 2490,
+                "width": 24,
+                "height": 24,
+                "shape": "ellipse",
+                "fill": "#00ff00"
+              },
+              {
+                "id": "mark-8uow4d",
+                "name": "SMALL BOXES",
+                "symbol": "rectangle",
+                "x": 2328,
+                "y": 2482,
+                "width": 77,
+                "height": 13,
+                "shape": "text",
+                "align": "left",
+                "font": 11
+              },
+              {
+                "id": "mark-8rryfr",
+                "name": "RBV SB = 0,9",
+                "symbol": "rectangle",
+                "x": 2328,
+                "y": 2498,
+                "width": 70,
+                "height": 13,
+                "shape": "text",
+                "align": "left",
+                "font": 11
+              },
+              {
+                "id": "mark-kmicb7",
+                "name": "Small Boxes delivered by Forklift full",
+                "symbol": "rectangle",
+                "x": 2560,
+                "y": 2408,
+                "width": 58,
+                "height": 23,
+                "artwork": "materials-forklift-sb-full"
+              },
+              {
+                "id": "mark-6dnjmz",
+                "name": "",
+                "symbol": "rectangle",
+                "x": 2824,
+                "y": 2504,
+                "width": 144,
+                "height": 96,
+                "shape": "rectangle"
+              },
+              {
+                "id": "mark-lkvl0y",
+                "name": "DISPATCH\n",
+                "symbol": "rectangle",
+                "x": 2872,
+                "y": 2512,
+                "width": 46,
+                "height": 22,
+                "shape": "text",
+                "font": 9
+              },
+              {
+                "id": "mark-4z30k7",
+                "name": "Cart train, large volume full",
+                "symbol": "rectangle",
+                "x": 2832,
+                "y": 2571,
+                "width": 128,
+                "height": 22,
+                "artwork": "material-cart-train-lv-full"
+              },
+              {
+                "id": "mark-ojlvjt",
+                "name": "Cart train, empty",
+                "symbol": "rectangle",
+                "x": 2832,
+                "y": 2550,
+                "width": 128,
+                "height": 6,
+                "artwork": "material-cart-train-empty"
+              },
+              {
+                "id": "mark-lkw7ob",
+                "name": "MELFI",
+                "symbol": "rectangle",
+                "x": 2304,
+                "y": 56,
+                "width": 158,
+                "height": 70,
+                "shape": "text",
+                "color": "#c5221f",
+                "align": "left",
+                "bold": true,
+                "font": 56
+              },
+              {
+                "id": "mark-olhoui",
+                "name": "",
+                "symbol": "rectangle",
+                "x": 3552,
+                "y": 24,
+                "width": 48,
+                "height": 136,
+                "shape": "rectangle"
+              },
+              {
+                "id": "mark-7mjpne",
+                "name": "transfert by Truck",
+                "symbol": "rectangle",
+                "x": 456,
+                "y": 568,
+                "width": 80,
+                "height": 28,
+                "artwork": "materials-truck-transfer"
               }
             ],
             "sizes": {},
@@ -1261,20 +3840,28 @@ const PUBLISHED_ARCHIVE = {
                 "y": 0,
                 "from": {
                   "side": "e",
-                  "at": 487.51194981385515
+                  "at": 471.51194981385515
                 },
                 "to": {
                   "side": "w",
-                  "at": 264
+                  "at": 240
                 },
                 "corners": [
                   {
-                    "x": 456,
-                    "y": 487.51194981385515
+                    "x": 336,
+                    "y": 471.51194981385515
+                  },
+                  {
+                    "x": 336,
+                    "y": 240
                   },
                   {
                     "x": 360,
-                    "y": 264
+                    "y": 240
+                  },
+                  {
+                    "x": 360,
+                    "y": 240
                   }
                 ],
                 "shaped": true
@@ -1307,20 +3894,20 @@ const PUBLISHED_ARCHIVE = {
                 "y": 0,
                 "from": {
                   "side": "e",
-                  "at": 512
+                  "at": 496
                 },
                 "to": {
                   "side": "w",
-                  "at": 400
+                  "at": 384
                 },
                 "corners": [
                   {
-                    "x": 636.3650869790795,
-                    "y": 512
+                    "x": 638.263506375433,
+                    "y": 496
                   },
                   {
-                    "x": 636.3650869790795,
-                    "y": 400.3972026087914
+                    "x": 638.263506375433,
+                    "y": 384
                   }
                 ],
                 "shaped": true
@@ -1369,11 +3956,11 @@ const PUBLISHED_ARCHIVE = {
                 "y": 0,
                 "from": {
                   "side": "e",
-                  "at": 222
+                  "at": 206
                 },
                 "to": {
                   "side": "w",
-                  "at": 222
+                  "at": 206
                 },
                 "shaped": true
               },
@@ -1382,16 +3969,16 @@ const PUBLISHED_ARCHIVE = {
                 "y": 0,
                 "from": {
                   "side": "e",
-                  "at": 291.5
+                  "at": 275.5
                 },
                 "to": {
                   "side": "w",
-                  "at": 292.5
+                  "at": 276.5
                 },
                 "corners": [
                   {
-                    "x": 692,
-                    "y": 292.5
+                    "x": 693,
+                    "y": 276.5
                   }
                 ],
                 "shaped": true
@@ -1401,11 +3988,11 @@ const PUBLISHED_ARCHIVE = {
                 "y": 0,
                 "from": {
                   "side": "e",
-                  "at": 158
+                  "at": 142
                 },
                 "to": {
                   "side": "w",
-                  "at": 158
+                  "at": 142
                 },
                 "shaped": true
               },
@@ -1414,20 +4001,28 @@ const PUBLISHED_ARCHIVE = {
                 "y": 0,
                 "from": {
                   "side": "e",
-                  "at": 272
+                  "at": 256
                 },
                 "to": {
                   "side": "w",
-                  "at": 176
+                  "at": 160
                 },
                 "corners": [
                   {
-                    "x": 752,
-                    "y": 272
+                    "x": 760,
+                    "y": 256
+                  },
+                  {
+                    "x": 760,
+                    "y": 160
                   },
                   {
                     "x": 752,
-                    "y": 176
+                    "y": 160
+                  },
+                  {
+                    "x": 752,
+                    "y": 160
                   }
                 ],
                 "shaped": true
@@ -1437,11 +4032,11 @@ const PUBLISHED_ARCHIVE = {
                 "y": 0,
                 "from": {
                   "side": "e",
-                  "at": 206
+                  "at": 190
                 },
                 "to": {
                   "side": "w",
-                  "at": 206
+                  "at": 190
                 },
                 "shaped": true
               },
@@ -1450,20 +4045,20 @@ const PUBLISHED_ARCHIVE = {
                 "y": 0,
                 "from": {
                   "side": "e",
-                  "at": 269
+                  "at": 253
                 },
                 "to": {
                   "side": "w",
-                  "at": 269
+                  "at": 253
                 },
                 "corners": [
                   {
                     "x": 1344,
-                    "y": 269
+                    "y": 253
                   },
                   {
                     "x": 1344,
-                    "y": 269
+                    "y": 253
                   }
                 ],
                 "shaped": true
@@ -1473,11 +4068,11 @@ const PUBLISHED_ARCHIVE = {
                 "y": 0,
                 "from": {
                   "side": "e",
-                  "at": 329.5
+                  "at": 313.5
                 },
                 "to": {
                   "side": "w",
-                  "at": 329.5
+                  "at": 313.5
                 },
                 "shaped": true
               },
@@ -1490,12 +4085,12 @@ const PUBLISHED_ARCHIVE = {
                 },
                 "to": {
                   "side": "w",
-                  "at": 331
+                  "at": 315
                 },
                 "corners": [
                   {
                     "x": 1416,
-                    "y": 331
+                    "y": 315
                   }
                 ],
                 "shaped": true
@@ -1505,7 +4100,7 @@ const PUBLISHED_ARCHIVE = {
                 "y": 0,
                 "from": {
                   "side": "e",
-                  "at": 333
+                  "at": 317
                 },
                 "to": {
                   "side": "s",
@@ -1514,7 +4109,7 @@ const PUBLISHED_ARCHIVE = {
                 "corners": [
                   {
                     "x": 1688,
-                    "y": 333
+                    "y": 317
                   }
                 ],
                 "shaped": true
@@ -1524,11 +4119,11 @@ const PUBLISHED_ARCHIVE = {
                 "y": 0,
                 "from": {
                   "side": "e",
-                  "at": 283
+                  "at": 267
                 },
                 "to": {
                   "side": "w",
-                  "at": 283
+                  "at": 267
                 },
                 "shaped": true
               },
@@ -1537,23 +4132,24 @@ const PUBLISHED_ARCHIVE = {
                 "y": 0,
                 "from": {
                   "side": "e",
-                  "at": 220.46583549864934
+                  "at": 192
                 },
                 "to": {
                   "side": "w",
-                  "at": 220.46583549864934
-                }
+                  "at": 192
+                },
+                "shaped": true
               },
               "link-v0b4wn": {
                 "x": 0,
                 "y": 0,
                 "from": {
                   "side": "e",
-                  "at": 244
+                  "at": 228
                 },
                 "to": {
                   "side": "w",
-                  "at": 244
+                  "at": 228
                 },
                 "shaped": true
               },
@@ -1562,12 +4158,912 @@ const PUBLISHED_ARCHIVE = {
                 "y": 0,
                 "from": {
                   "side": "e",
-                  "at": 282
+                  "at": 266
                 },
                 "to": {
                   "side": "w",
-                  "at": 282
+                  "at": 266
                 },
+                "shaped": true
+              },
+              "link-zgjptt": {
+                "x": 0,
+                "y": 0,
+                "from": {
+                  "side": "e",
+                  "at": 478
+                },
+                "to": {
+                  "side": "w",
+                  "at": 478
+                },
+                "shaped": true
+              },
+              "link-2s1q99": {
+                "x": 0,
+                "y": 0,
+                "from": {
+                  "side": "e",
+                  "at": 476
+                },
+                "to": {
+                  "side": "w",
+                  "at": 476
+                },
+                "shaped": true
+              },
+              "link-d3o59e": {
+                "x": 0,
+                "y": 0,
+                "from": {
+                  "side": "e",
+                  "at": 476
+                },
+                "to": {
+                  "side": "w",
+                  "at": 476
+                },
+                "shaped": true
+              },
+              "link-q3kswo": {
+                "x": 0,
+                "y": 0,
+                "from": {
+                  "side": "e",
+                  "at": 476
+                },
+                "to": {
+                  "side": "w",
+                  "at": 476
+                },
+                "shaped": true
+              },
+              "link-bqcuqk": {
+                "x": 0,
+                "y": 0,
+                "from": {
+                  "side": "e",
+                  "at": 344
+                },
+                "to": {
+                  "side": "w",
+                  "at": 984
+                },
+                "corners": [
+                  {
+                    "x": 2208,
+                    "y": 344
+                  },
+                  {
+                    "x": 2208,
+                    "y": 640
+                  },
+                  {
+                    "x": 1072,
+                    "y": 640
+                  },
+                  {
+                    "x": 1072,
+                    "y": 984
+                  }
+                ],
+                "shaped": true
+              },
+              "link-vfa7vf": {
+                "x": 0,
+                "y": 0,
+                "from": {
+                  "side": "e",
+                  "at": 340
+                },
+                "to": {
+                  "side": "w",
+                  "at": 984
+                },
+                "corners": [
+                  {
+                    "x": 2203.3707215475524,
+                    "y": 340
+                  },
+                  {
+                    "x": 2203.3707215475524,
+                    "y": 639.2217444920523
+                  },
+                  {
+                    "x": 1067.3707215475522,
+                    "y": 639.2217444920523
+                  },
+                  {
+                    "x": 1067.3707215475522,
+                    "y": 984
+                  }
+                ],
+                "shaped": true
+              },
+              "link-g99prv": {
+                "x": 0,
+                "y": 0,
+                "from": {
+                  "side": "e",
+                  "at": 992
+                },
+                "to": {
+                  "side": "w",
+                  "at": 992
+                },
+                "shaped": true
+              },
+              "link-06lgy2": {
+                "x": 0,
+                "y": 0,
+                "from": {
+                  "side": "e",
+                  "at": 1365
+                },
+                "to": {
+                  "side": "w",
+                  "at": 1365
+                },
+                "shaped": true
+              },
+              "link-gysfg4": {
+                "x": 0,
+                "y": 0,
+                "from": {
+                  "side": "e",
+                  "at": 1365
+                },
+                "to": {
+                  "side": "w",
+                  "at": 1365
+                },
+                "shaped": true
+              },
+              "link-7n1x7m": {
+                "x": 0,
+                "y": 0,
+                "from": {
+                  "side": "e",
+                  "at": 1508
+                },
+                "to": {
+                  "side": "w",
+                  "at": 1508
+                },
+                "corners": [
+                  {
+                    "x": 1344,
+                    "y": 1508
+                  },
+                  {
+                    "x": 1344,
+                    "y": 1508
+                  }
+                ],
+                "shaped": true
+              },
+              "link-zb0brn": {
+                "x": 0,
+                "y": 0,
+                "from": {
+                  "side": "e",
+                  "at": 476.86612717583404
+                },
+                "to": {
+                  "side": "w",
+                  "at": 464
+                },
+                "corners": [
+                  {
+                    "x": 2211.671799678591,
+                    "y": 476.86612717583404
+                  },
+                  {
+                    "x": 2211.671799678591,
+                    "y": 464
+                  }
+                ],
+                "shaped": true
+              },
+              "link-cgxbr2": {
+                "x": 0,
+                "y": 0,
+                "from": {
+                  "side": "e",
+                  "at": 478
+                },
+                "to": {
+                  "side": "w",
+                  "at": 484
+                },
+                "corners": [
+                  {
+                    "x": 2080,
+                    "y": 478
+                  },
+                  {
+                    "x": 2080,
+                    "y": 484
+                  }
+                ],
+                "shaped": true
+              },
+              "link-48r35g": {
+                "x": 0,
+                "y": 0,
+                "from": {
+                  "side": "e",
+                  "at": 1504
+                },
+                "to": {
+                  "side": "w",
+                  "at": 1504
+                },
+                "shaped": true
+              },
+              "link-z15hs7": {
+                "x": 0,
+                "y": 0,
+                "from": {
+                  "side": "e",
+                  "at": 1360
+                },
+                "to": {
+                  "side": "w",
+                  "at": 1360
+                },
+                "shaped": true
+              },
+              "link-jccfxa": {
+                "x": 0,
+                "y": 0,
+                "from": {
+                  "side": "e",
+                  "at": 478
+                },
+                "to": {
+                  "side": "w",
+                  "at": 478
+                },
+                "shaped": true
+              },
+              "link-wxnupy": {
+                "x": 0,
+                "y": 0,
+                "from": {
+                  "side": "w",
+                  "at": 224
+                },
+                "to": {
+                  "side": "e",
+                  "at": 224
+                },
+                "corners": [
+                  {
+                    "x": 2128,
+                    "y": 224
+                  },
+                  {
+                    "x": 2128,
+                    "y": 224
+                  }
+                ],
+                "shaped": true
+              },
+              "link-gj4p1h": {
+                "x": 0,
+                "y": 0,
+                "from": {
+                  "side": "e",
+                  "at": 990
+                },
+                "to": {
+                  "side": "w",
+                  "at": 990
+                },
+                "shaped": true
+              },
+              "link-ui772l": {
+                "x": 0,
+                "y": 0,
+                "from": {
+                  "side": "e",
+                  "at": 984
+                },
+                "to": {
+                  "side": "w",
+                  "at": 984
+                },
+                "shaped": true
+              },
+              "link-2gmc23": {
+                "x": 0,
+                "y": 0,
+                "from": {
+                  "side": "e",
+                  "at": 990
+                },
+                "to": {
+                  "side": "w",
+                  "at": 990
+                },
+                "shaped": true
+              },
+              "link-q2z8vb": {
+                "x": 0,
+                "y": 0,
+                "from": {
+                  "side": "e",
+                  "at": 180
+                },
+                "to": {
+                  "side": "w",
+                  "at": 180
+                },
+                "shaped": true
+              },
+              "link-inz8zb": {
+                "x": 0,
+                "y": 0,
+                "from": {
+                  "side": "e",
+                  "at": 1016
+                },
+                "to": {
+                  "side": "w",
+                  "at": 1016
+                },
+                "shaped": true
+              },
+              "link-5vfirp": {
+                "x": 0,
+                "y": 0,
+                "from": {
+                  "side": "e",
+                  "at": 960
+                },
+                "to": {
+                  "side": "w",
+                  "at": 960
+                },
+                "shaped": true
+              },
+              "link-1k20oq": {
+                "x": 0,
+                "y": 0,
+                "from": {
+                  "side": "e",
+                  "at": 868
+                },
+                "to": {
+                  "side": "w",
+                  "at": 868
+                },
+                "shaped": true
+              },
+              "link-7xeisc": {
+                "x": 0,
+                "y": 0,
+                "from": {
+                  "side": "s",
+                  "at": 3175
+                },
+                "to": {
+                  "side": "n",
+                  "at": 3175
+                },
+                "shaped": true
+              },
+              "link-d11rxn": {
+                "x": 0,
+                "y": 0,
+                "from": {
+                  "side": "e",
+                  "at": 624
+                },
+                "to": {
+                  "side": "w",
+                  "at": 624
+                },
+                "shaped": true
+              },
+              "link-bmll7s": {
+                "x": 0,
+                "y": 0,
+                "from": {
+                  "side": "n",
+                  "at": 2528
+                },
+                "to": {
+                  "side": "w",
+                  "at": 584
+                },
+                "corners": [
+                  {
+                    "x": 2528,
+                    "y": 584
+                  }
+                ],
+                "shaped": true
+              },
+              "link-q8jodl": {
+                "x": 0,
+                "y": 0,
+                "from": {
+                  "side": "e",
+                  "at": 496
+                },
+                "to": {
+                  "side": "w",
+                  "at": 856
+                },
+                "corners": [
+                  {
+                    "x": 2856,
+                    "y": 496
+                  },
+                  {
+                    "x": 2856,
+                    "y": 856
+                  }
+                ],
+                "shaped": true
+              },
+              "link-7zyvge": {
+                "x": 0,
+                "y": 0,
+                "from": {
+                  "side": "e",
+                  "at": 1396
+                },
+                "to": {
+                  "side": "w",
+                  "at": 1396
+                },
+                "shaped": true
+              },
+              "link-wepwap": {
+                "x": 0,
+                "y": 0,
+                "from": {
+                  "side": "e",
+                  "at": 1750.5
+                },
+                "to": {
+                  "side": "w",
+                  "at": 1750.5
+                },
+                "shaped": true
+              },
+              "link-nqyeun": {
+                "x": 0,
+                "y": 0,
+                "from": {
+                  "side": "e",
+                  "at": 1934
+                },
+                "to": {
+                  "side": "w",
+                  "at": 1981
+                },
+                "shaped": true
+              },
+              "link-s33hnm": {
+                "x": 0,
+                "y": 0,
+                "from": {
+                  "side": "e",
+                  "at": 1750.5
+                },
+                "to": {
+                  "side": "w",
+                  "at": 1941
+                },
+                "corners": [
+                  {
+                    "x": 2440,
+                    "y": 1750.5
+                  },
+                  {
+                    "x": 2440,
+                    "y": 1941
+                  }
+                ],
+                "shaped": true
+              },
+              "link-eb81ig": {
+                "x": 0,
+                "y": 0,
+                "from": {
+                  "side": "e",
+                  "at": 1871
+                },
+                "to": {
+                  "side": "w",
+                  "at": 2021
+                },
+                "corners": [
+                  {
+                    "x": 2368,
+                    "y": 1871
+                  },
+                  {
+                    "x": 2368,
+                    "y": 2021
+                  }
+                ],
+                "shaped": true
+              },
+              "link-q07o1j": {
+                "x": 0,
+                "y": 0,
+                "from": {
+                  "side": "e",
+                  "at": 2078.5
+                },
+                "to": {
+                  "side": "w",
+                  "at": 2078.5
+                },
+                "shaped": true
+              },
+              "link-yg4ydl": {
+                "x": 0,
+                "y": 0,
+                "from": {
+                  "side": "w",
+                  "at": 2151
+                },
+                "to": {
+                  "side": "e",
+                  "at": 2151
+                },
+                "shaped": true
+              },
+              "link-vzu0r6": {
+                "x": 0,
+                "y": 0,
+                "from": {
+                  "side": "w",
+                  "at": 2223
+                },
+                "to": {
+                  "side": "e",
+                  "at": 2215
+                },
+                "shaped": true
+              },
+              "link-1kvzdv": {
+                "x": 0,
+                "y": 0,
+                "from": {
+                  "side": "e",
+                  "at": 2223
+                },
+                "to": {
+                  "side": "w",
+                  "at": 2223
+                },
+                "shaped": true
+              },
+              "link-sqtybl": {
+                "x": 0,
+                "y": 0,
+                "from": {
+                  "side": "e",
+                  "at": 2224
+                },
+                "to": {
+                  "side": "w",
+                  "at": 2232
+                },
+                "corners": [
+                  {
+                    "x": 2825,
+                    "y": 2224
+                  },
+                  {
+                    "x": 2825,
+                    "y": 2232
+                  }
+                ],
+                "shaped": true
+              },
+              "link-io3fmb": {
+                "x": 0,
+                "y": 0,
+                "from": {
+                  "side": "e",
+                  "at": 2224
+                },
+                "to": {
+                  "side": "w",
+                  "at": 2224
+                },
+                "shaped": true
+              },
+              "link-e9u96l": {
+                "x": 0,
+                "y": 0,
+                "from": {
+                  "side": "w",
+                  "at": 1400
+                },
+                "to": {
+                  "side": "e",
+                  "at": 520
+                },
+                "corners": [
+                  {
+                    "x": 760,
+                    "y": 1400
+                  },
+                  {
+                    "x": 760,
+                    "y": 520
+                  }
+                ],
+                "shaped": true
+              },
+              "link-vexv78": {
+                "x": 0,
+                "y": 0,
+                "from": {
+                  "side": "e",
+                  "at": 2660
+                },
+                "to": {
+                  "side": "w",
+                  "at": 2660
+                },
+                "shaped": true
+              },
+              "link-vjyde5": {
+                "x": 0,
+                "y": 0,
+                "from": {
+                  "side": "e",
+                  "at": 2660
+                },
+                "to": {
+                  "side": "w",
+                  "at": 2660
+                },
+                "shaped": true
+              },
+              "link-tinlsq": {
+                "x": 0,
+                "y": 0,
+                "from": {
+                  "side": "e",
+                  "at": 2440
+                },
+                "to": {
+                  "side": "w",
+                  "at": 2440
+                },
+                "shaped": true
+              },
+              "link-36tnn5": {
+                "x": 0,
+                "y": 0,
+                "from": {
+                  "side": "e",
+                  "at": 2441.5
+                },
+                "to": {
+                  "side": "w",
+                  "at": 2441.5
+                },
+                "shaped": true
+              },
+              "link-iql1sk": {
+                "x": 0,
+                "y": 0,
+                "from": {
+                  "side": "e",
+                  "at": 2448
+                },
+                "to": {
+                  "side": "w",
+                  "at": 2536
+                },
+                "corners": [
+                  {
+                    "x": 2771,
+                    "y": 2448
+                  },
+                  {
+                    "x": 2768,
+                    "y": 2536
+                  }
+                ],
+                "shaped": true
+              },
+              "link-pdirug": {
+                "x": 0,
+                "y": 0,
+                "from": {
+                  "side": "e",
+                  "at": 2656
+                },
+                "to": {
+                  "side": "w",
+                  "at": 2568
+                },
+                "corners": [
+                  {
+                    "x": 2769,
+                    "y": 2656
+                  },
+                  {
+                    "x": 2768.784493695556,
+                    "y": 2568
+                  }
+                ],
+                "shaped": true
+              },
+              "link-yct746": {
+                "x": 0,
+                "y": 0,
+                "from": {
+                  "side": "e",
+                  "at": 2552
+                },
+                "to": {
+                  "side": "w",
+                  "at": 2552
+                },
+                "corners": [
+                  {
+                    "x": 3528,
+                    "y": 2552
+                  },
+                  {
+                    "x": 3528,
+                    "y": 2552
+                  }
+                ],
+                "shaped": true
+              },
+              "link-szzy7c": {
+                "x": 0,
+                "y": 0,
+                "from": {
+                  "side": "n",
+                  "at": 2896
+                },
+                "to": {
+                  "side": "w",
+                  "at": 520
+                },
+                "corners": [
+                  {
+                    "x": 2896,
+                    "y": 2400
+                  },
+                  {
+                    "x": 2821.8660693807315,
+                    "y": 2400
+                  },
+                  {
+                    "x": 2821.8660693807315,
+                    "y": 520
+                  }
+                ],
+                "shaped": true
+              },
+              "link-wj94b9": {
+                "x": 0,
+                "y": 0,
+                "from": {
+                  "side": "e",
+                  "at": 496
+                },
+                "to": {
+                  "side": "w",
+                  "at": 496
+                },
+                "shaped": true
+              },
+              "link-6i8p4q": {
+                "x": 0,
+                "y": 0,
+                "from": {
+                  "side": "e",
+                  "at": 496
+                },
+                "to": {
+                  "side": "w",
+                  "at": 2504
+                },
+                "corners": [
+                  {
+                    "x": 290.5365082051949,
+                    "y": 496
+                  },
+                  {
+                    "x": 290.5365082051949,
+                    "y": 2504.5
+                  },
+                  {
+                    "x": 2304,
+                    "y": 2504.5
+                  },
+                  {
+                    "x": 2304,
+                    "y": 2504
+                  }
+                ],
+                "shaped": true
+              },
+              "link-opyljh": {
+                "x": 0,
+                "y": 0,
+                "from": {
+                  "side": "w",
+                  "at": 32
+                },
+                "to": {
+                  "side": "n",
+                  "at": 176
+                },
+                "corners": [
+                  {
+                    "x": 176,
+                    "y": 32
+                  }
+                ],
+                "shaped": true
+              },
+              "link-4mpm21": {
+                "x": 0,
+                "y": 0,
+                "from": {
+                  "side": "w",
+                  "at": 48
+                },
+                "to": {
+                  "side": "n",
+                  "at": 728
+                },
+                "corners": [
+                  {
+                    "x": 1086.989716951174,
+                    "y": 48
+                  },
+                  {
+                    "x": 1086.989716951174,
+                    "y": 47.69546491829644
+                  },
+                  {
+                    "x": 728,
+                    "y": 47.69546491829644
+                  }
+                ],
+                "shaped": true
+              },
+              "link-mkru94": {
+                "x": 0,
+                "y": 0,
+                "from": {
+                  "side": "e",
+                  "at": 616
+                },
+                "to": {
+                  "side": "w",
+                  "at": 2536
+                },
+                "corners": [
+                  {
+                    "x": 544,
+                    "y": 616
+                  },
+                  {
+                    "x": 544,
+                    "y": 2536
+                  }
+                ],
                 "shaped": true
               }
             },
@@ -1576,6 +5072,275 @@ const PUBLISHED_ARCHIVE = {
                 "color": "#202124",
                 "dash": "",
                 "arrow": "end"
+              },
+              "link-bqcuqk": {
+                "color": "#1b4f9c",
+                "dash": ""
+              },
+              "link-plwj8e": {
+                "color": "#00b0f0",
+                "dash": ""
+              },
+              "link-fk5ew9": {
+                "color": "#00b0f0",
+                "dash": ""
+              },
+              "link-ccwjvt": {
+                "color": "#00b0f0",
+                "dash": ""
+              },
+              "link-wqf2t2": {
+                "color": "#00b0f0",
+                "dash": ""
+              },
+              "link-nicmbu": {
+                "color": "#00b0f0",
+                "dash": ""
+              },
+              "link-nd63e5": {
+                "color": "#00b0f0",
+                "dash": ""
+              },
+              "link-mr5uav": {
+                "color": "#00b0f0",
+                "dash": ""
+              },
+              "link-v0b4wn": {
+                "color": "#00b0f0",
+                "dash": ""
+              },
+              "link-550etm": {
+                "color": "#00b0f0",
+                "dash": ""
+              },
+              "link-2dvj2z": {
+                "color": "#00b0f0",
+                "dash": ""
+              },
+              "link-jsz3s5": {
+                "color": "#00b0f0",
+                "dash": ""
+              },
+              "link-tdarhb": {
+                "color": "#00b0f0",
+                "dash": ""
+              },
+              "link-qks78j": {
+                "color": "#00b0f0",
+                "dash": ""
+              },
+              "link-vfa7vf": {
+                "color": "#00b0f0",
+                "dash": ""
+              },
+              "link-zb0brn": {
+                "color": "#202124",
+                "dash": "",
+                "arrow": "end"
+              },
+              "link-zgjptt": {
+                "color": "#00b0f0",
+                "dash": ""
+              },
+              "link-d3o59e": {
+                "color": "#00b0f0",
+                "dash": ""
+              },
+              "link-2s1q99": {
+                "color": "#00b0f0",
+                "dash": ""
+              },
+              "link-q3kswo": {
+                "color": "#00b0f0",
+                "dash": ""
+              },
+              "link-g99prv": {
+                "color": "#00b0f0",
+                "dash": ""
+              },
+              "link-gysfg4": {
+                "color": "#00b0f0",
+                "dash": ""
+              },
+              "link-06lgy2": {
+                "color": "#00b0f0",
+                "dash": ""
+              },
+              "link-z15hs7": {
+                "color": "#00b0f0",
+                "dash": ""
+              },
+              "link-7n1x7m": {
+                "color": "#00b0f0",
+                "dash": ""
+              },
+              "link-w4srff": {
+                "color": "#00b0f0",
+                "dash": ""
+              },
+              "link-48r35g": {
+                "color": "#00b0f0",
+                "dash": ""
+              },
+              "link-wxnupy": {
+                "color": "#00b0f0",
+                "dash": "5 4"
+              },
+              "link-jccfxa": {
+                "color": "#00b0f0",
+                "dash": ""
+              },
+              "link-ui772l": {
+                "color": "#00b0f0",
+                "dash": ""
+              },
+              "link-gj4p1h": {
+                "color": "#00b0f0",
+                "dash": ""
+              },
+              "link-2gmc23": {
+                "color": "#00b0f0",
+                "dash": ""
+              },
+              "link-q2z8vb": {
+                "color": "#00b0f0",
+                "dash": ""
+              },
+              "link-inz8zb": {
+                "color": "#00b0f0",
+                "dash": ""
+              },
+              "link-5vfirp": {
+                "color": "#00b0f0",
+                "dash": ""
+              },
+              "link-1k20oq": {
+                "color": "#00b0f0",
+                "dash": ""
+              },
+              "link-d11rxn": {
+                "color": "#00b0f0",
+                "dash": ""
+              },
+              "link-bmll7s": {
+                "color": "#00b0f0",
+                "dash": ""
+              },
+              "link-q8jodl": {
+                "color": "#00b0f0",
+                "dash": ""
+              },
+              "link-7zyvge": {
+                "color": "#00b0f0",
+                "dash": ""
+              },
+              "link-wepwap": {
+                "color": "#00b0f0",
+                "dash": ""
+              },
+              "link-nqyeun": {
+                "color": "#00b0f0",
+                "dash": ""
+              },
+              "link-s33hnm": {
+                "color": "#00b0f0",
+                "dash": ""
+              },
+              "link-eb81ig": {
+                "color": "#00b0f0",
+                "dash": ""
+              },
+              "link-q07o1j": {
+                "color": "#00b0f0",
+                "dash": ""
+              },
+              "link-q7u039": {
+                "color": "#00b0f0",
+                "dash": ""
+              },
+              "link-l9m5vg": {
+                "color": "#00b0f0",
+                "dash": "",
+                "arrow": "none"
+              },
+              "link-yg4ydl": {
+                "color": "#00b0f0",
+                "dash": "",
+                "arrow": "none"
+              },
+              "link-vzu0r6": {
+                "color": "#00b0f0",
+                "dash": "",
+                "arrow": "none"
+              },
+              "link-1kvzdv": {
+                "color": "#00b0f0",
+                "dash": ""
+              },
+              "link-sqtybl": {
+                "color": "#00b0f0",
+                "dash": ""
+              },
+              "link-io3fmb": {
+                "color": "#00b0f0",
+                "dash": ""
+              },
+              "link-e9u96l": {
+                "color": "#00b0f0",
+                "dash": "",
+                "arrow": "start"
+              },
+              "link-vexv78": {
+                "color": "#00b0f0",
+                "dash": ""
+              },
+              "link-vjyde5": {
+                "color": "#00b0f0",
+                "dash": ""
+              },
+              "link-tinlsq": {
+                "color": "#00b0f0",
+                "dash": ""
+              },
+              "link-36tnn5": {
+                "color": "#00b0f0",
+                "dash": ""
+              },
+              "link-iql1sk": {
+                "color": "#00b0f0",
+                "dash": ""
+              },
+              "link-pdirug": {
+                "color": "#00b0f0",
+                "dash": ""
+              },
+              "link-yct746": {
+                "color": "#00b0f0",
+                "dash": ""
+              },
+              "link-szzy7c": {
+                "color": "#00b0f0",
+                "dash": ""
+              },
+              "link-6i8p4q": {
+                "color": "#00b0f0",
+                "dash": ""
+              },
+              "link-wj94b9": {
+                "color": "#00b0f0",
+                "dash": ""
+              },
+              "link-opyljh": {
+                "color": "#00b0f0",
+                "dash": "7 4"
+              },
+              "link-4mpm21": {
+                "color": "#00b0f0",
+                "dash": "7 4"
+              },
+              "link-mkru94": {
+                "color": "#00b0f0",
+                "dash": ""
               }
             },
             "links": [
@@ -1683,6 +5448,342 @@ const PUBLISHED_ARCHIVE = {
                 "to": "mark-luwfps",
                 "kind": "material",
                 "label": ""
+              },
+              {
+                "id": "link-q3kswo",
+                "from": "mark-00bs3n",
+                "to": "mark-hnx918",
+                "kind": "material",
+                "label": ""
+              },
+              {
+                "id": "link-2s1q99",
+                "from": "mark-hnx918",
+                "to": "mark-xnrhw7",
+                "kind": "material",
+                "label": ""
+              },
+              {
+                "id": "link-d3o59e",
+                "from": "mark-xnrhw7",
+                "to": "mark-5xm2un",
+                "kind": "material",
+                "label": ""
+              },
+              {
+                "id": "link-zgjptt",
+                "from": "mark-5xm2un",
+                "to": "mark-64pxf5",
+                "kind": "material",
+                "label": ""
+              },
+              {
+                "id": "link-vfa7vf",
+                "from": "mark-1nh6ba",
+                "to": "mark-kwspaw",
+                "kind": "material",
+                "label": ""
+              },
+              {
+                "id": "link-06lgy2",
+                "from": "mark-pllg2o",
+                "to": "mark-u5czdc",
+                "kind": "material",
+                "label": ""
+              },
+              {
+                "id": "link-gysfg4",
+                "from": "mark-u5czdc",
+                "to": "mark-h99muc",
+                "kind": "material",
+                "label": ""
+              },
+              {
+                "id": "link-7n1x7m",
+                "from": "mark-vg1ww4",
+                "to": "mark-en9snt",
+                "kind": "material",
+                "label": ""
+              },
+              {
+                "id": "link-w4srff",
+                "from": "mark-en9snt",
+                "to": "mark-5870wu",
+                "kind": "material",
+                "label": ""
+              },
+              {
+                "id": "link-z15hs7",
+                "from": "mark-h99muc",
+                "to": "mark-z7kc9w",
+                "kind": "material",
+                "label": ""
+              },
+              {
+                "id": "link-48r35g",
+                "from": "mark-5870wu",
+                "to": "mark-z7kc9w",
+                "kind": "material",
+                "label": ""
+              },
+              {
+                "id": "link-jccfxa",
+                "from": "mark-64pxf5",
+                "to": "mark-qloh32",
+                "kind": "material",
+                "label": ""
+              },
+              {
+                "id": "link-wxnupy",
+                "from": "mark-gaox33",
+                "to": "mark-1nh6ba",
+                "kind": "material",
+                "label": ""
+              },
+              {
+                "id": "link-gj4p1h",
+                "from": "mark-7m6z0r",
+                "to": "mark-r0gxei",
+                "kind": "material",
+                "label": ""
+              },
+              {
+                "id": "link-2gmc23",
+                "from": "mark-r0gxei",
+                "to": "mark-k5qxjh",
+                "kind": "material",
+                "label": ""
+              },
+              {
+                "id": "link-q2z8vb",
+                "from": "mark-li8djf",
+                "to": "mark-tv6c21",
+                "kind": "material",
+                "label": ""
+              },
+              {
+                "id": "link-inz8zb",
+                "from": "mark-k5qxjh",
+                "to": "mark-gaox33",
+                "kind": "material",
+                "label": ""
+              },
+              {
+                "id": "link-5vfirp",
+                "from": "mark-k5qxjh",
+                "to": "mark-hgtypn",
+                "kind": "material",
+                "label": ""
+              },
+              {
+                "id": "link-1k20oq",
+                "from": "mark-hgtypn",
+                "to": "mark-gaox33",
+                "kind": "material",
+                "label": ""
+              },
+              {
+                "id": "link-d11rxn",
+                "from": "mark-f8s00a",
+                "to": "mark-gaox33",
+                "kind": "material",
+                "label": ""
+              },
+              {
+                "id": "link-bmll7s",
+                "from": "mark-k5qxjh",
+                "to": "mark-f8s00a",
+                "kind": "material",
+                "label": ""
+              },
+              {
+                "id": "link-q8jodl",
+                "from": "mark-qloh32",
+                "to": "mark-hgtypn",
+                "kind": "material",
+                "label": ""
+              },
+              {
+                "id": "link-7zyvge",
+                "from": "mark-s9t3ko",
+                "to": "mark-gaox33",
+                "kind": "material",
+                "label": ""
+              },
+              {
+                "id": "link-wepwap",
+                "from": "mark-h75hj4",
+                "to": "mark-gaox33",
+                "kind": "material",
+                "label": ""
+              },
+              {
+                "id": "link-nqyeun",
+                "from": "mark-olit0y",
+                "to": "mark-gaox33",
+                "kind": "material",
+                "label": ""
+              },
+              {
+                "id": "link-s33hnm",
+                "from": "mark-h75hj4",
+                "to": "mark-olit0y",
+                "kind": "material",
+                "label": ""
+              },
+              {
+                "id": "link-eb81ig",
+                "from": "mark-ts3aqn",
+                "to": "mark-xuvwnd",
+                "kind": "material",
+                "label": ""
+              },
+              {
+                "id": "link-q07o1j",
+                "from": "mark-ckz7on",
+                "to": "mark-gaox33",
+                "kind": "material",
+                "label": ""
+              },
+              {
+                "id": "link-q7u039",
+                "from": "mark-feq8vb",
+                "to": "mark-gaox33",
+                "kind": "material",
+                "label": ""
+              },
+              {
+                "id": "link-l9m5vg",
+                "from": "mark-ckz7on",
+                "to": "mark-f82m5m",
+                "kind": "material",
+                "label": ""
+              },
+              {
+                "id": "link-yg4ydl",
+                "from": "mark-feq8vb",
+                "to": "mark-f82m5m",
+                "kind": "material",
+                "label": ""
+              },
+              {
+                "id": "link-vzu0r6",
+                "from": "mark-zckb0g",
+                "to": "mark-f82m5m",
+                "kind": "material",
+                "label": ""
+              },
+              {
+                "id": "link-1kvzdv",
+                "from": "mark-zckb0g",
+                "to": "mark-k242r0",
+                "kind": "material",
+                "label": ""
+              },
+              {
+                "id": "link-sqtybl",
+                "from": "mark-k242r0",
+                "to": "mark-i336ti",
+                "kind": "material",
+                "label": ""
+              },
+              {
+                "id": "link-io3fmb",
+                "from": "mark-i336ti",
+                "to": "mark-gaox33",
+                "kind": "material",
+                "label": ""
+              },
+              {
+                "id": "link-e9u96l",
+                "from": "mark-s9t3ko",
+                "to": "mark-8c904x",
+                "kind": "material",
+                "label": ""
+              },
+              {
+                "id": "link-wvh0wm",
+                "from": "mark-vewtvm",
+                "to": "mark-gaox33",
+                "kind": "material",
+                "label": ""
+              },
+              {
+                "id": "link-vexv78",
+                "from": "mark-yw239s",
+                "to": "mark-w54w7l",
+                "kind": "material",
+                "label": ""
+              },
+              {
+                "id": "link-vjyde5",
+                "from": "mark-w54w7l",
+                "to": "mark-y4n076",
+                "kind": "material",
+                "label": ""
+              },
+              {
+                "id": "link-tinlsq",
+                "from": "mark-n8fb3m",
+                "to": "mark-pi6n8r",
+                "kind": "material",
+                "label": ""
+              },
+              {
+                "id": "link-36tnn5",
+                "from": "mark-d6y60l",
+                "to": "mark-92e9pa",
+                "kind": "material",
+                "label": ""
+              },
+              {
+                "id": "link-iql1sk",
+                "from": "mark-92e9pa",
+                "to": "mark-6dnjmz",
+                "kind": "material",
+                "label": ""
+              },
+              {
+                "id": "link-pdirug",
+                "from": "mark-y4n076",
+                "to": "mark-6dnjmz",
+                "kind": "material",
+                "label": ""
+              },
+              {
+                "id": "link-yct746",
+                "from": "mark-6dnjmz",
+                "to": "mark-gaox33",
+                "kind": "material",
+                "label": ""
+              },
+              {
+                "id": "link-szzy7c",
+                "from": "mark-6dnjmz",
+                "to": "mark-f8s00a",
+                "kind": "material",
+                "label": ""
+              },
+              {
+                "id": "link-opyljh",
+                "from": "mark-olhoui",
+                "to": "mark-8c904x",
+                "kind": "material",
+                "label": ""
+              },
+              {
+                "id": "link-4mpm21",
+                "from": "mark-olhoui",
+                "to": "mark-0gp9ew",
+                "kind": "material",
+                "label": ""
+              },
+              {
+                "id": "link-mkru94",
+                "from": "mark-8c904x",
+                "to": "mark-vewtvm",
+                "kind": "material",
+                "label": ""
               }
             ],
             "stack": {
@@ -1698,13 +5799,17 @@ const PUBLISHED_ARCHIVE = {
             "icons": {},
             "poses": {},
             "fixed": {
-              "mark-1nh6ba": true
+              "mark-1nh6ba": true,
+              "mark-1t866c": true,
+              "mark-kwspaw": true,
+              "mark-goewf4": true,
+              "mark-vewtvm": true
             },
             "canvas": {
               "x": 0,
               "y": -40,
-              "width": 3424,
-              "height": 1840
+              "width": 3648,
+              "height": 2832
             }
           },
           "versions": []
@@ -1724,7 +5829,7 @@ export function publishedLibrary(): Archive {
 
 /** Bump a sheet when the copy already saved in a browser should be replaced once. */
 const SHIPPED_REVISION: Record<string, number> = {
-  "mifa-ga-melfi": 3,
+  "mifa-ga-melfi": 5,
 };
 
 export const SHIPPED_KEY = "mifa.shipped.v1";

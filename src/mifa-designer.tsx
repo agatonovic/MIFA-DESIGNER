@@ -23,14 +23,18 @@ import {
   blankFlow,
   buildSheet,
   canonicalizeSequencers,
+  cornerArrowHeads,
   movePlaced,
   lockToCenter,
   unlockNodes,
   edgeRoute,
+  routeBetweenSides,
+  routeToward,
   fieldForConnection,
   fieldForNode,
   seatLineIcon,
   strokeAround,
+  visibleSegments,
   emptyDocument,
   exampleDocument,
   paintLayers,
@@ -38,6 +42,9 @@ import {
   createId,
   boxForPercent,
   clampFont,
+  clampLeading,
+  clampTracking,
+  textFamily,
   mergeRuns,
   placeTextFrame,
   rangeBold,
@@ -46,10 +53,10 @@ import {
   styleTextRange,
   textFrameSize,
   textRuns,
-  fittedIconBox,
   nextQuarter,
   flowStory,
   nestHosts,
+  marqueeHits,
   containerOf,
   orderedIds,
   setLayerLock,
@@ -58,11 +65,15 @@ import {
   resizeSheet,
   resizeBox,
   resizeMembers,
+  pasteOrigin,
+  pasteShift,
   unionBox,
   scaledBox,
   scaledSymbol,
   symbolPercent,
   snap,
+  lineMarkBox,
+  straightMove,
   SYMBOL_SIZE,
   type ArrowEnds,
   type Flow,
@@ -76,21 +87,23 @@ import {
   type SheetBox,
   type SheetEdge,
   type SheetNode,
+  type Side,
   type TextAlign,
+  type TextFace,
   type TextRun,
 } from "./document";
 import { downloadWorkbook, FLOW_COLUMNS, FLOW_GROUPS, readWorkbook } from "./excel";
 import type { LibraryItem } from "./library";
-import { ART_BY_ID, SYMBOL_ART, artBounds, artBox, transportArtwork, type SymbolArt } from "./symbol-art";
-import { ChevronDown, ChevronRight, Circle, Download, Eye, FlipHorizontal2, Folder, Layers, Link2, Lock, LockOpen, Minus, MousePointer2, PanelBottomClose, PanelBottomOpen, PenLine, Plus, Redo2, RotateCw, Shapes, Share2, Square, Trash2, Type, Undo2, Upload, X } from "lucide-react";
-import { useEffect, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent, type ReactNode } from "react";
+import { ART_BY_ID, SYMBOL_ART, artBounds, artBox, iconArtBox, transportArtwork, type SymbolArt } from "./symbol-art";
+import { ChevronDown, ChevronRight, Circle, Download, Eye, EyeOff, FlipVertical2, Folder, Layers, Link2, Lock, LockOpen, Minus, MousePointer2, PanelBottomClose, PanelBottomOpen, PenLine, Plus, Redo2, RotateCw, Shapes, Share2, Square, Trash2, Type, Undo2, Upload, X } from "lucide-react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 
 const STORAGE_KEY = "mifa.canvas.v2";
 
 type History = { past: MifaDocument[]; present: MifaDocument; future: MifaDocument[] };
 type Mode = "design" | "preview";
-type Tool = "select" | "add" | "connect" | "text" | "rectangle" | "ellipse";
+type Tool = "select" | "add" | "connect" | "text" | "rectangle" | "ellipse" | "line";
 type Box = { x: number; y: number; width: number; height: number };
 type View = { zoom: number; pan: { x: number; y: number } };
 
@@ -113,6 +126,7 @@ const LINE_COLORS = [
   { id: "gray", label: "Gray", color: "#5f6368" },
   { id: "red", label: "Red", color: "#c5221f" },
   { id: "green", label: "Green", color: "#00ff00" },
+  { id: "symbol-blue", label: "Symbol blue", color: "#00b0f0" },
   { id: "orange", label: "Orange", color: "#e37400" },
 ] as const;
 
@@ -139,8 +153,10 @@ function shareFromLocation(): { mode: "preview" | "edit"; doc: MifaDocument } | 
   }
 }
 
-function measureGlyphs(text: string, font: number, bold: boolean) {
-  if (typeof document === "undefined") return { width: Math.max(8, text.length * font * 0.6), height: font * 1.25 };
+function measureGlyphs(text: string, font: number, bold: boolean, look?: { leading?: number; tracking?: number; face?: TextFace }) {
+  const leading = look?.leading ?? 1.25;
+  const tracking = look?.tracking ?? 0;
+  if (typeof document === "undefined") return { width: Math.max(8, text.length * font * 0.6 + text.length * tracking), height: font * leading };
   const probe = document.createElement("span");
   probe.textContent = text.length ? text : " ";
   probe.style.position = "absolute";
@@ -149,12 +165,18 @@ function measureGlyphs(text: string, font: number, bold: boolean) {
   probe.style.whiteSpace = "pre";
   probe.style.fontWeight = bold ? "700" : "400";
   probe.style.fontSize = `${font}px`;
-  probe.style.lineHeight = "1.25";
-  probe.style.fontFamily = getComputedStyle(document.body).fontFamily || "sans-serif";
+  probe.style.lineHeight = String(leading);
+  probe.style.letterSpacing = `${tracking}px`;
+  probe.style.fontFamily = textFamily(look?.face);
   document.body.appendChild(probe);
   const box = probe.getBoundingClientRect();
   probe.remove();
   return { width: box.width, height: box.height };
+}
+
+function measureText(mark: Mark) {
+  const look = { leading: mark.leading, tracking: mark.tracking, face: mark.face };
+  return (text: string, font: number, bold: boolean) => measureGlyphs(text, font, bold, look);
 }
 
 function packText(mark: Mark, runs: TextRun[]): Mark {
@@ -180,7 +202,7 @@ function packText(mark: Mark, runs: TextRun[]): Mark {
 
 function fittedTextMark(mark: Mark, handle = "") {
   const packed = packText(mark, textRuns(mark));
-  const size = textFrameSize(textRuns(packed), packed.font ?? 14, measureGlyphs);
+  const size = textFrameSize(textRuns(packed), packed.font ?? 14, measureText(packed));
   const origin = { x: mark.x, y: mark.y, width: mark.width ?? size.width, height: mark.height ?? size.height };
   return { ...packed, ...placeTextFrame(origin, size, mark.align, handle) };
 }
@@ -189,7 +211,7 @@ function scaledTextMark(mark: Mark, factor: number, slot: { x: number; y: number
   const font = clampFont((mark.font ?? 14) * factor);
   const runs = textRuns(mark).map((run) => ({ ...run, font: clampFont((run.font ?? mark.font ?? 14) * factor) }));
   const drafted = packText({ ...mark, font }, runs);
-  const size = textFrameSize(textRuns(drafted), drafted.font ?? 14, measureGlyphs);
+  const size = textFrameSize(textRuns(drafted), drafted.font ?? 14, measureText(drafted));
   return {
     ...drafted,
     x: Math.round(slot.x + (slot.width - size.width) / 2),
@@ -211,7 +233,8 @@ export function MifaDesigner() {
   const [stamp, setStamp] = useState<StampId>("supplier");
   const [armed, setArmed] = useState<LibraryItem | null>(null);
   const [linkKind, setLinkKind] = useState<FlowKind>("material");
-  const [linkFrom, setLinkFrom] = useState<string | null>(null);
+  const [linkFrom, setLinkFrom] = useState<{ id: string; side?: Side; at?: { x: number; y: number } } | null>(null);
+  const [portHover, setPortHover] = useState<string | null>(null);
   const [binding, setBinding] = useState<{ flowId: string; column: keyof Flow } | null>(null);
   const [menu, setMenu] = useState<{ x: number; y: number; at: { x: number; y: number }; id: string | null; edgeId: string | null; corner: number | null } | null>(null);
   const [dropAt, setDropAt] = useState<{ x: number; y: number } | null>(null);
@@ -222,16 +245,29 @@ export function MifaDesigner() {
   const textRange = useRef<{ id: string; start: number; end: number } | null>(null);
   const [group, setGroup] = useState<string[]>([]);
   const [marquee, setMarquee] = useState<{ x: number; y: number; width: number; height: number } | null>(null);
+  const [lineDraft, setLineDraft] = useState<{ x: number; y: number; width: number; height: number; flip?: true } | null>(null);
   const [selectedEdgeId, setSelectedEdgeId] = useState<string | null>(null);
   const [canPaste, setCanPaste] = useState(false);
   const [hover, setHover] = useState<{ id: string; label: string; flowIds: string[] } | null>(null);
   const [dataOpen, setDataOpen] = useState(true);
+  const [dataView, setDataView] = useState<"lanes" | "table">("lanes");
   const [shareOpen, setShareOpen] = useState(false);
   const [shareLock, setShareLock] = useState(false);
   const [libraryOpen, setLibraryOpen] = useState(false);
   const [layersOpen, setLayersOpen] = useState(false);
   const [layerFolded, setLayerFolded] = useState<Record<string, boolean>>({});
+  const [laneFolded, setLaneFolded] = useState<Record<string, boolean>>({});
+  const [hidden, setHidden] = useState<Record<string, true>>({});
   const [view, setView] = useState<View>({ zoom: 1, pan: { x: 32, y: 16 } });
+  const formatBarRef = useRef<HTMLDivElement>(null);
+  const formatBarHeight = useRef(0);
+  useLayoutEffect(() => {
+    const height = formatBarRef.current?.offsetHeight ?? 0;
+    const delta = height - formatBarHeight.current;
+    formatBarHeight.current = height;
+    if (!delta) return;
+    setView((current) => ({ ...current, pan: { x: current.pan.x, y: current.pan.y - delta } }));
+  });
   const [notice, setNotice] = useState("");
   const viewportRef = useRef<HTMLDivElement>(null);
   const sheetRef = useRef<HTMLDivElement>(null);
@@ -242,7 +278,7 @@ export function MifaDesigner() {
   const spaceRef = useRef(false);
   const panDrag = useRef<{ x: number; y: number; panX: number; panY: number; fromSheet?: boolean; moved?: boolean } | null>(null);
   const canvasRef = useRef<{ edge: string; x: number; y: number; origin: MifaDocument; moved: boolean } | null>(null);
-  const pageRef = useRef<SheetBox>({ x: 0, y: 0, width: 2800, height: 1800 });
+  const pageRef = useRef<Sheet>({ nodes: [], edges: [], x: 0, y: 0, width: 2800, height: 1800 });
   const resizeRef = useRef<{
     id: string;
     handle: string;
@@ -274,6 +310,10 @@ export function MifaDesigner() {
     offsetY: number;
     origin: MifaDocument;
     moved: boolean;
+    /** The pointer has travelled far enough that the gesture is a drag, not a click. */
+    dragging: boolean;
+    clientX: number;
+    clientY: number;
     sheetX: number;
     sheetY: number;
     width: number;
@@ -281,8 +321,10 @@ export function MifaDesigner() {
     starts?: Record<string, { x: number; y: number; width: number; height: number }>;
     iconStarts?: Record<string, { x: number; y: number; width: number; height: number; flip?: boolean; turn?: QuarterTurn; placed?: boolean }>;
   } | null>(null);
-  const marqueeRef = useRef<{ x: number; y: number; moved: boolean; box: { x: number; y: number; width: number; height: number }; base: string[] } | null>(null);
+  const marqueeRef = useRef<{ x: number; y: number; moved: boolean; box: { x: number; y: number; width: number; height: number }; base: string[]; clickId: string | null } | null>(null);
+  const fixedRef = useRef<Record<string, true> | undefined>(undefined);
   const boxesRef = useRef<{ id: string; x: number; y: number; width: number; height: number }[]>([]);
+  const concealedRef = useRef<Set<string>>(new Set());
   const bendRef = useRef<{ id: string; index: number; origin: MifaDocument; moved: boolean; x: number; y: number } | null>(null);
   const textOrigin = useRef<MifaDocument | null>(null);
   const tableCellRef = useRef<HTMLTableCellElement | null>(null);
@@ -290,6 +332,7 @@ export function MifaDesigner() {
   archiveRef.current = archive;
 
   const doc = useMemo(() => canonicalizeSequencers(history.present), [history.present]);
+  fixedRef.current = doc.fixed;
   const sheet = useMemo(() => buildSheet(doc), [doc]);
   pageRef.current = sheet;
   const marks = doc.marks ?? [];
@@ -370,7 +413,15 @@ export function MifaDesigner() {
   }, []);
 
   useEffect(() => {
-    tableCellRef.current?.scrollIntoView({ block: "nearest", inline: "nearest" });
+    const cell = tableCellRef.current;
+    const scroller = cell?.closest("[data-sheet-data]");
+    if (!cell || !(scroller instanceof HTMLElement)) return;
+    const cellBox = cell.getBoundingClientRect();
+    const frame = scroller.getBoundingClientRect();
+    if (cellBox.top < frame.top) scroller.scrollTop -= frame.top - cellBox.top;
+    else if (cellBox.bottom > frame.bottom) scroller.scrollTop += cellBox.bottom - frame.bottom;
+    if (cellBox.left < frame.left) scroller.scrollLeft -= frame.left - cellBox.left;
+    else if (cellBox.right > frame.right) scroller.scrollLeft += cellBox.right - frame.right;
   }, [selectedNodeId, selectedEdgeId, selectedFlowId]);
 
   useEffect(() => {
@@ -501,7 +552,9 @@ export function MifaDesigner() {
   }
 
   const clipboard = useRef<{ items: Mark[]; pasteCount: number } | null>(null);
-  const actions = useRef({ undo, redo, removeSelection: () => {}, dismiss: () => {}, copy: (): boolean => false, paste: (): boolean => false, nudge: (_dx: number, _dy: number): boolean => false, finishNudge: () => {} });
+  const pointerRef = useRef<{ x: number; y: number; over: boolean } | null>(null);
+  const lineDraftRef = useRef<{ from: { x: number; y: number } } | null>(null);
+  const actions = useRef({ undo, redo, removeSelection: () => {}, dismiss: () => {}, copy: (): boolean => false, paste: (_at?: { x: number; y: number } | "place"): boolean => false, nudge: (_dx: number, _dy: number): boolean => false, finishNudge: () => {} });
   actions.current.undo = undo;
   actions.current.redo = redo;
   actions.current.removeSelection = () => {
@@ -529,7 +582,9 @@ export function MifaDesigner() {
     setSelectedFlowId(null);
   };
   actions.current.dismiss = () => {
-    const cancelTool = Boolean(linkFrom || binding || armed || libraryOpen || layersOpen || tool !== "select");
+    const cancelTool = Boolean(linkFrom || binding || armed || libraryOpen || layersOpen || tool !== "select" || lineDraftRef.current);
+    lineDraftRef.current = null;
+    setLineDraft(null);
     setMenu(null);
     setDropAt(null);
     setLibraryOpen(false);
@@ -553,18 +608,25 @@ export function MifaDesigner() {
     setCanPaste(true);
     return true;
   };
-  actions.current.paste = () => {
+  actions.current.paste = (at?: { x: number; y: number } | "place") => {
     const clip = clipboard.current;
     if (mode !== "design" || !clip?.items.length) return false;
-    clip.pasteCount += 1;
-    const step = 24 * clip.pasteCount;
+    const boxes = clip.items.map((item) => ({
+      x: item.x,
+      y: item.y,
+      width: item.width ?? SYMBOL_SIZE[item.symbol].width,
+      height: item.height ?? SYMBOL_SIZE[item.symbol].height,
+    }));
+    const bounds = unionBox(boxes);
+    if (!bounds) return false;
+    const inPlace = at === "place";
+    if (!inPlace) clip.pasteCount += 1;
+    const point = inPlace ? "place" : (at ?? pastePoint());
+    const origin = pasteOrigin(bounds, point, inPlace ? 1 : clip.pasteCount);
     const page = pageRef.current;
-    const copies = clip.items.map((item) => {
-      const width = item.width ?? SYMBOL_SIZE[item.symbol].width;
-      const height = item.height ?? SYMBOL_SIZE[item.symbol].height;
-      const placed = fitOnSheet(snap(item.x + step), snap(item.y + step), width, height, page);
-      return { ...item, id: createId("mark"), x: placed.x, y: placed.y };
-    });
+    const fitted = fitOnSheet(origin.x, origin.y, bounds.width, bounds.height, page);
+    const { dx, dy } = pasteShift(bounds, fitted, inPlace);
+    const copies = clip.items.map((item) => ({ ...item, id: createId("mark"), x: item.x + dx, y: item.y + dy }));
     commit((current) => ({ ...current, marks: [...(current.marks ?? []), ...copies] }));
     setSelectedNodeId(copies.length === 1 ? copies[0].id : null);
     setGroup(copies.map((item) => item.id));
@@ -661,7 +723,7 @@ export function MifaDesigner() {
         else actions.current.undo();
       }
       if ((event.metaKey || event.ctrlKey) && !event.shiftKey && event.key.toLowerCase() === "c" && actions.current.copy()) event.preventDefault();
-      if ((event.metaKey || event.ctrlKey) && !event.shiftKey && event.key.toLowerCase() === "v" && actions.current.paste()) event.preventDefault();
+      if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === "v" && actions.current.paste(event.shiftKey ? "place" : undefined)) event.preventDefault();
       if (event.key === "Backspace" || event.key === "Delete") {
         event.preventDefault();
         actions.current.removeSelection();
@@ -715,6 +777,15 @@ export function MifaDesigner() {
       setView(next);
     }
     function onMove(event: PointerEvent) {
+      const viewport = viewportRef.current;
+      pointerRef.current = { x: event.clientX, y: event.clientY, over: Boolean(viewport?.contains(event.target as Node)) };
+      const drawing = lineDraftRef.current;
+      if (drawing) {
+        const point = sheetPoint(event);
+        const box = Math.hypot(point.x - drawing.from.x, point.y - drawing.from.y) < 8 ? null : lineMarkBox(drawing.from, point);
+        setLineDraft(box);
+        return;
+      }
       const extending = canvasRef.current;
       if (extending) {
         const zoom = viewRef.current.zoom || 1;
@@ -762,7 +833,7 @@ export function MifaDesigner() {
             const font = clampFont(resizing.text.font * factor);
             const runs = (resizing.text.runs ?? textRuns(origin)).map((run) => ({ ...run, font: clampFont((run.font ?? resizing.text?.font ?? 14) * factor) }));
             const drafted = packText({ ...origin, font }, runs);
-            const size = textFrameSize(textRuns(drafted), drafted.font ?? 14, measureGlyphs);
+            const size = textFrameSize(textRuns(drafted), drafted.font ?? 14, measureText(drafted));
             const frame = placeTextFrame(resizing.box, size, origin.align, resizing.handle);
             setHistory((current) => ({
               ...current,
@@ -825,6 +896,39 @@ export function MifaDesigner() {
       setView(next);
     }
     function onUp() {
+      const drawing = lineDraftRef.current;
+      if (drawing) {
+        lineDraftRef.current = null;
+        setLineDraft(null);
+        const pointer = pointerRef.current;
+        const to = pointer ? sheetPoint({ clientX: pointer.x, clientY: pointer.y }) : drawing.from;
+        const box = lineMarkBox(drawing.from, to) ?? { x: snap(drawing.from.x), y: Math.max(0, snap(drawing.from.y) - 1), width: 120, height: 2 };
+        const mark: Mark = {
+          id: createId("mark"),
+          name: "",
+          symbol: "rectangle",
+          shape: "line",
+          x: box.x,
+          y: Math.max(0, box.y),
+          width: Math.max(box.width, 2),
+          height: Math.max(box.height, 2),
+          fill: "none",
+          weight: 2,
+          ...(box.flip ? { flip: true } : {}),
+        };
+        setHistory((current) => ({
+          past: [...current.past, current.present].slice(-50),
+          present: { ...current.present, marks: [...(current.present.marks ?? []), mark] },
+          future: [],
+        }));
+        setSelectedNodeId(mark.id);
+        setGroup([mark.id]);
+        setSelectedEdgeId(null);
+        setSelectedFlowId(null);
+        setLinkFrom(null);
+        setTool("select");
+        return;
+      }
       const extending = canvasRef.current;
       if (extending) {
         canvasRef.current = null;
@@ -854,6 +958,14 @@ export function MifaDesigner() {
         marqueeRef.current = null;
         setMarquee(null);
         if (!band.moved) {
+          if (band.clickId) {
+            setSelectedNodeId(band.clickId);
+            setGroup([band.clickId]);
+            setSelectedEdgeId(null);
+            setSelectedFlowId(pageRef.current.nodes.find((node) => node.id === band.clickId)?.flowIds[0] ?? null);
+            setLinkFrom(null);
+            return;
+          }
           if (band.base.length) return;
           setSelectedFlowId(null);
           setSelectedNodeId(null);
@@ -862,12 +974,12 @@ export function MifaDesigner() {
           setLinkFrom(null);
           setArmed(null);
         } else {
-          const found = boxesRef.current.filter((box) => box.x < band.box.x + band.box.width && box.x + box.width > band.box.x && box.y < band.box.y + band.box.height && box.y + box.height > band.box.y).map((box) => box.id);
+          const found = marqueeHits(boxesRef.current, band.box, fixedRef.current).filter((id) => id !== band.clickId && !concealedRef.current.has(id));
           const hits = [...band.base, ...found.filter((id) => !band.base.includes(id))];
           setGroup(hits);
           setSelectedNodeId(hits.length === 1 ? hits[0] : null);
           setSelectedEdgeId(null);
-          setSelectedFlowId(null);
+          setSelectedFlowId(hits.length === 1 ? (pageRef.current.nodes.find((node) => node.id === hits[0])?.flowIds[0] ?? null) : null);
           setLinkFrom(null);
         }
       }
@@ -937,6 +1049,16 @@ export function MifaDesigner() {
     const pan = viewRef.current.pan;
     if (!rect) return { x: 0, y: 0 };
     return { x: (event.clientX - rect.left - pan.x) / zoom, y: (event.clientY - rect.top - pan.y) / zoom };
+  }
+
+  function pastePoint() {
+    const viewport = viewportRef.current;
+    const rect = viewport?.getBoundingClientRect();
+    const pointer = pointerRef.current;
+    if (pointer?.over) return sheetPoint({ clientX: pointer.x, clientY: pointer.y });
+    if (rect) return sheetPoint({ clientX: rect.left + rect.width / 2, clientY: rect.top + rect.height / 2 });
+    const page = pageRef.current;
+    return { x: page.x + page.width / 2, y: page.y + page.height / 2 };
   }
 
   function chooseLibrary(item: LibraryItem) {
@@ -1051,10 +1173,15 @@ export function MifaDesigner() {
     }));
   }
 
-  function finishLink(fromId: string, toId: string) {
+  function finishLink(fromId: string, toId: string, fromSide?: Side, toSide?: Side, at?: { x: number; y: number }, fromAt?: { x: number; y: number }) {
     const label = armed?.link?.kind === linkKind ? armed.link.label : "";
     const connected = connectSymbols(doc, fromId, toId, linkKind, label);
-    if (connected.document !== doc) commit(() => connected.document);
+    const from = nodeBox(fromId);
+    const to = nodeBox(toId);
+    const bend = from && to && at ? routeToward(from, to, at, fromSide, toSide, fromAt) : from && to && fromSide && toSide ? routeBetweenSides(from, to, fromSide, toSide) : null;
+    if (bend && connected.edgeId) {
+      commit(() => ({ ...connected.document, bends: { ...connected.document.bends, [connected.edgeId]: bend } }));
+    } else if (connected.document !== doc) commit(() => connected.document);
     setSelectedFlowId(null);
     setSelectedNodeId(null);
     setGroup([]);
@@ -1133,19 +1260,33 @@ export function MifaDesigner() {
     setSelectedFlowId(null);
   }
 
-  function onPort(id: string) {
+  function onPort(id: string, side: Side, at?: { x: number; y: number }) {
     if (mode !== "design") return;
     setLibraryOpen(false);
     setDropAt(null);
     setTool("select");
-    if (!linkFrom || linkFrom === id) {
-      setLinkFrom(linkFrom === id ? null : id);
+    if (!linkFrom || linkFrom.id === id || !linkFrom.side) {
+      if (linkFrom && linkFrom.id !== id && !linkFrom.side) return;
+      setLinkFrom(linkFrom?.id === id && linkFrom.side === side ? null : { id, side, at });
       setSelectedNodeId(id);
       setGroup([id]);
       setSelectedEdgeId(null);
       return;
     }
-    finishLink(linkFrom, id);
+    finishLink(linkFrom.id, id, linkFrom.side, side, at, linkFrom.at);
+  }
+
+  function aimLine(edgeId: string, which: "from" | "to", side: Side) {
+    const edge = visibleEdges.find((item) => item.id === edgeId);
+    const from = edge && nodeBox(edge.from);
+    const to = edge && nodeBox(edge.to);
+    if (!edge || !from || !to) return;
+    const route = edgeRoute(from, to, doc.bends?.[edgeId], lanes.get(edgeId) ?? 0, sheet);
+    const bend = routeBetweenSides(from, to, which === "from" ? side : route.from.side, which === "to" ? side : route.to.side);
+    commit((current) => ({ ...current, bends: { ...current.bends, [edgeId]: bend } }));
+    setSelectedEdgeId(edgeId);
+    setSelectedNodeId(null);
+    setGroup([]);
   }
 
   function placeBasic(shape: "text" | "rectangle" | "ellipse", point: { x: number; y: number }) {
@@ -1168,6 +1309,12 @@ export function MifaDesigner() {
     setSelectedEdgeId(null);
     setArmed(null);
     if (shape !== "text") setTool("select");
+  }
+
+  function beginLine(point: { x: number; y: number }, event: { clientX: number; clientY: number }) {
+    lineDraftRef.current = { from: point };
+    setLineDraft(null);
+    pointerRef.current = { x: event.clientX, y: event.clientY, over: true };
   }
 
   function nodeUnder(x: number, y: number) {
@@ -1208,10 +1355,30 @@ export function MifaDesigner() {
     return true;
   }
 
+  function symbolAt(point: { x: number; y: number }) {
+    const order = [...layers.back, ...layers.front];
+    for (let index = order.length - 1; index >= 0; index -= 1) {
+      const id = order[index];
+      if (pieceHidden("node", id)) continue;
+      const mark = marks.find((item) => item.id === id);
+      if (mark?.shape === "line") continue;
+      const box = boxesRef.current.find((item) => item.id === id);
+      if (!box || box.width < 1 || box.height < 1) continue;
+      if (point.x >= box.x && point.x <= box.x + box.width && point.y >= box.y && point.y <= box.y + box.height) return id;
+    }
+    return null;
+  }
+
   function onEdgePointerDown(event: ReactPointerEvent<SVGPathElement | HTMLDivElement>, id: string, index = -1) {
     if (mode !== "design" || spaceRef.current || event.button !== 0) return;
     event.stopPropagation();
     event.preventDefault();
+    if (linkFrom) {
+      const point = sheetPoint(event);
+      const hit = symbolAt(point);
+      if (hit && hit !== linkFrom.id) finishLink(linkFrom.id, hit, linkFrom.side, undefined, point, linkFrom.at);
+      return;
+    }
     const edge = visibleEdges.find((item) => item.id === id);
     if (edge && binding && bindTarget(binding.column)?.role === "symbol") {
       const attached = index === -2 ? edge.from : index === -3 ? edge.to : "";
@@ -1253,6 +1420,18 @@ export function MifaDesigner() {
     event.currentTarget.setPointerCapture(event.pointerId);
   }
 
+  function beginMarquee(point: { x: number; y: number }, extend: boolean, clickId: string | null) {
+    marqueeRef.current = {
+      x: point.x,
+      y: point.y,
+      moved: false,
+      box: { x: point.x, y: point.y, width: 0, height: 0 },
+      base: extend ? (group.length ? group : selectedNodeId ? [selectedNodeId] : []) : [],
+      clickId,
+    };
+    setMarquee(marqueeRef.current.box);
+  }
+
   function onSheetPointerDown(event: ReactPointerEvent<HTMLDivElement>) {
     if (event.button === 2) return;
     setMenu(null);
@@ -1264,6 +1443,10 @@ export function MifaDesigner() {
       setBinding(null);
       return;
     }
+    if (tool === "line") {
+      beginLine(sheetPoint(event), event);
+      return;
+    }
     if (tool === "text" || tool === "rectangle" || tool === "ellipse") {
       placeBasic(tool, sheetPoint(event));
       return;
@@ -1273,16 +1456,7 @@ export function MifaDesigner() {
       return;
     }
     if (tool === "select") {
-      const point = sheetPoint(event);
-      const extend = event.shiftKey || event.metaKey || event.ctrlKey;
-      marqueeRef.current = {
-        x: point.x,
-        y: point.y,
-        moved: false,
-        box: { x: point.x, y: point.y, width: 0, height: 0 },
-        base: extend ? (group.length ? group : selectedNodeId ? [selectedNodeId] : []) : [],
-      };
-      setMarquee(marqueeRef.current.box);
+      beginMarquee(sheetPoint(event), event.shiftKey || event.metaKey || event.ctrlKey, null);
       return;
     }
     setSelectedFlowId(null);
@@ -1299,11 +1473,15 @@ export function MifaDesigner() {
     }
     setMenu(null);
     if (useBinding(node)) return;
-    if (linkFrom && linkFrom !== node.id) {
-      finishLink(linkFrom, node.id);
+    if (linkFrom && linkFrom.id !== node.id) {
+      finishLink(linkFrom.id, node.id, linkFrom.side, undefined, sheetPoint(event), linkFrom.at);
       return;
     }
     setSelectedEdgeId(null);
+    if (tool === "line") {
+      beginLine(sheetPoint(event), event);
+      return;
+    }
     if (tool === "text" || tool === "rectangle" || tool === "ellipse") {
       placeBasic(tool, sheetPoint(event));
       return;
@@ -1323,7 +1501,11 @@ export function MifaDesigner() {
       return;
     }
     const point = sheetPoint(event);
-    beginMove(node.id, point, { x: node.x, y: node.y, width: node.width, height: node.height });
+    if (doc.fixed?.[node.id]) {
+      beginMarquee(point, false, node.id);
+      return;
+    }
+    beginMove(node.id, point, { x: node.x, y: node.y, width: node.width, height: node.height }, { x: event.clientX, y: event.clientY });
     event.currentTarget.setPointerCapture(event.pointerId);
   }
 
@@ -1338,7 +1520,7 @@ export function MifaDesigner() {
     setEditingTextId(null);
   }
 
-  function beginMove(id: string, point: { x: number; y: number }, box: { x: number; y: number; width: number; height: number }) {
+  function beginMove(id: string, point: { x: number; y: number }, box: { x: number; y: number; width: number; height: number }, pointer: { x: number; y: number }) {
     const ids = group.includes(id) && group.length > 1 ? group : [id];
     if (ids.length === 1) {
       setSelectedNodeId(id);
@@ -1379,18 +1561,26 @@ export function MifaDesigner() {
         ...(saved?.placed === true ? { placed: true as const } : {}),
       };
     }
-    dragRef.current = { id, offsetX: point.x - box.x, offsetY: point.y - box.y, origin: doc, moved: false, sheetX: point.x, sheetY: point.y, width: box.width, height: box.height, starts, iconStarts };
+    dragRef.current = { id, offsetX: point.x - box.x, offsetY: point.y - box.y, origin: doc, moved: false, dragging: false, clientX: pointer.x, clientY: pointer.y, sheetX: point.x, sheetY: point.y, width: box.width, height: box.height, starts, iconStarts };
   }
 
   function onNodePointerMove(event: ReactPointerEvent<HTMLDivElement>) {
     const drag = dragRef.current;
     if (!drag?.starts) return;
+    if (!drag.dragging) {
+      if (Math.hypot(event.clientX - drag.clientX, event.clientY - drag.clientY) < 6) return;
+      const here = sheetPoint(event);
+      drag.sheetX = here.x;
+      drag.sheetY = here.y;
+      drag.dragging = true;
+      return;
+    }
     const point = sheetPoint(event);
     const primary = drag.starts[drag.id];
     if (!primary) return;
-    if (!drag.moved && Math.hypot(point.x - drag.sheetX, point.y - drag.sheetY) < 4) return;
-    let dx = snap(primary.x + point.x - drag.sheetX) - primary.x;
-    let dy = snap(primary.y + point.y - drag.sheetY) - primary.y;
+    const straight = straightMove(point.x - drag.sheetX, point.y - drag.sheetY, event.shiftKey);
+    let dx = snap(primary.x + straight.dx) - primary.x;
+    let dy = snap(primary.y + straight.dy) - primary.y;
     for (const box of Object.values(drag.starts)) {
       dx = Math.min(sheet.x + sheet.width - box.width - box.x, Math.max(sheet.x - box.x, dx));
       dy = Math.min(sheet.y + sheet.height - box.height - box.y, Math.max(sheet.y - box.y, dy));
@@ -1423,7 +1613,46 @@ export function MifaDesigner() {
   }
 
   const nestHost = nestHosts(boxesRef.current.filter((box) => !box.id.startsWith("icon:")));
+  const layerParent = containerOf(boxesRef.current);
+  const nodeById = new Map(sheet.nodes.map((node) => [node.id, node]));
+  const edgeById = new Map(visibleEdges.map((edge) => [edge.id, edge]));
+  function layerHidden(id: string) {
+    const seen = new Set<string>();
+    let current: string | undefined = id;
+    while (current && !seen.has(current)) {
+      if (hidden[current]) return true;
+      const node = nodeById.get(current);
+      if (node?.flowIds.some((flowId) => hidden[flowId])) return true;
+      seen.add(current);
+      current = layerParent.get(current);
+    }
+    return false;
+  }
+  function pieceHidden(kind: "node" | "edge", id: string) {
+    if (kind === "node") return layerHidden(id);
+    if (hidden[id]) return true;
+    const edge = edgeById.get(id);
+    if (!edge) return false;
+    if (edge.flowIds.some((flowId) => hidden[flowId])) return true;
+    return layerHidden(edge.from) || layerHidden(edge.to);
+  }
+  function toggleHidden(ids: string[]) {
+    setHidden((current) => {
+      const next = { ...current };
+      const covering = ids.length > 0 && ids.every((id) => next[id]);
+      for (const id of ids) {
+        if (covering) delete next[id];
+        else next[id] = true;
+      }
+      return next;
+    });
+  }
+  const concealed = new Set<string>();
+  for (const box of boxesRef.current) if (layerHidden(box.id)) concealed.add(box.id);
+  for (const edge of visibleEdges) if (pieceHidden("edge", edge.id)) concealed.add(edge.id);
+  concealedRef.current = concealed;
   function opacityFor(kind: "node" | "edge", id: string) {
+    if (pieceHidden(kind, id)) return 0;
     if (!activePath) return 1;
     const host = kind === "node" ? nestHost.get(id) : undefined;
     if (host) return activePath.nodes.has(host) || activePath.edges.has(host) ? 1 : 0.05;
@@ -1481,12 +1710,13 @@ export function MifaDesigner() {
           tabIndex={0}
           aria-label={node.label}
           data-node={node.id}
+          data-piece={node.id}
           title={doc.fixed?.[node.id] ? "Locked" : doc.locks?.[node.id] ? "Locked at the center of the flow" : undefined}
           className={cn(
             "pointer-events-auto absolute",
-            mode === "design" && linkFrom && linkFrom !== node.id && "cursor-crosshair ring-2 ring-[#1b4f9c]",
+            mode === "design" && linkFrom && linkFrom.id !== node.id && "cursor-crosshair ring-2 ring-[#1b4f9c]",
             mode === "design" && binding && "cursor-crosshair",
-            mode === "design" && (tool === "add" || tool === "text" || tool === "rectangle" || tool === "ellipse") && "cursor-crosshair",
+            mode === "design" && (tool === "add" || tool === "text" || tool === "rectangle" || tool === "ellipse" || tool === "line") && "cursor-crosshair",
             mode === "design" && tool === "select" && !linkFrom && !binding && !doc.locks?.[node.id] && !doc.fixed?.[node.id] && "cursor-grab active:cursor-grabbing",
           )}
           style={{
@@ -1495,22 +1725,33 @@ export function MifaDesigner() {
             width: node.width,
             height: node.height,
             opacity: opacityFor("node", node.id),
+            pointerEvents: pieceHidden("node", node.id) ? "none" : undefined,
             transition: "opacity 140ms ease",
           }}
           onPointerDown={(event) => onNodePointerDown(event, node)}
           onContextMenu={(event) => mode === "design" && openMenu(event, node.id)}
           onPointerMove={onNodePointerMove}
           onPointerUp={onNodePointerUp}
-          onPointerEnter={() => mode === "preview" && setHover({ id: node.id, label: node.label, flowIds: node.flowIds })}
-          onPointerLeave={() => mode === "preview" && setHover(null)}
+          onPointerEnter={() => {
+            if (mode === "preview") setHover({ id: node.id, label: node.label, flowIds: node.flowIds });
+            if (linkFrom) setPortHover(node.id);
+          }}
+          onPointerLeave={(event) => {
+            if (mode === "preview") setHover(null);
+            if (!linkFrom) return;
+            const next = event.relatedTarget instanceof Element ? event.relatedTarget : null;
+            if (next?.closest(`[data-ports="${node.id}"]`)) return;
+            setPortHover((current) => (current === node.id ? null : current));
+          }}
         >
           <SymbolShape
             symbol={node.symbol}
             width={node.width}
             height={node.height}
             pose={doc.poses?.[node.id]}
+            color={doc.poses?.[node.id]?.color}
             selected={selectedNodeId === node.id || group.includes(node.id)}
-            armed={linkFrom === node.id && selectedNodeId !== node.id}
+            armed={linkFrom?.id === node.id && selectedNodeId !== node.id}
           />
         </div>
       );
@@ -1522,11 +1763,12 @@ export function MifaDesigner() {
         key={mark.id}
         role="button"
         tabIndex={0}
-        aria-label={mark.name || (mark.shape === "ellipse" ? "Circle" : mark.shape === "text" ? "Text" : mark.shape === "rectangle" ? "Rectangle" : "Symbol")}
+        data-piece={mark.id}
+        aria-label={mark.name || (mark.shape === "ellipse" ? "Circle" : mark.shape === "line" ? "Line" : mark.shape === "text" ? "Text" : mark.shape === "rectangle" ? "Rectangle" : "Symbol")}
         className={cn(
           mode === "preview" ? "pointer-events-none absolute" : "pointer-events-auto absolute",
-          mode === "design" && linkFrom && linkFrom !== mark.id && "cursor-crosshair ring-2 ring-[#1b4f9c]",
-          mode === "design" && (tool === "add" || tool === "text" || tool === "rectangle" || tool === "ellipse") && "cursor-crosshair",
+          mode === "design" && linkFrom && linkFrom.id !== mark.id && "cursor-crosshair ring-2 ring-[#1b4f9c]",
+          mode === "design" && (tool === "add" || tool === "text" || tool === "rectangle" || tool === "ellipse" || tool === "line") && "cursor-crosshair",
           mode === "design" && tool === "select" && !linkFrom && !doc.fixed?.[mark.id] && "cursor-grab active:cursor-grabbing",
         )}
         style={{
@@ -1535,9 +1777,17 @@ export function MifaDesigner() {
           width: mark.width ?? SYMBOL_SIZE[mark.symbol].width,
           height: mark.height ?? SYMBOL_SIZE[mark.symbol].height,
           opacity: opacityFor("node", mark.id),
+          pointerEvents: pieceHidden("node", mark.id) ? "none" : undefined,
           transition: "opacity 140ms ease",
         }}
         onContextMenu={(event) => mode === "design" && openMenu(event, mark.id)}
+        onPointerEnter={() => linkFrom && setPortHover(mark.id)}
+        onPointerLeave={(event) => {
+          if (!linkFrom) return;
+          const next = event.relatedTarget instanceof Element ? event.relatedTarget : null;
+          if (next?.closest(`[data-ports="${mark.id}"]`)) return;
+          setPortHover((current) => (current === mark.id ? null : current));
+        }}
         onPointerDown={(event) => {
           if (spaceRef.current || event.button === 1 || event.button === 2) return;
           event.stopPropagation();
@@ -1547,11 +1797,15 @@ export function MifaDesigner() {
             setNotice("Click a symbol that belongs to the flow.");
             return;
           }
-          if (linkFrom && linkFrom !== mark.id) {
-            finishLink(linkFrom, mark.id);
+          if (linkFrom && linkFrom.id !== mark.id && mark.shape !== "line") {
+            finishLink(linkFrom.id, mark.id, linkFrom.side, undefined, sheetPoint(event), linkFrom.at);
             return;
           }
           setSelectedEdgeId(null);
+          if (tool === "line") {
+            beginLine(sheetPoint(event), event);
+            return;
+          }
           if (tool === "text" || tool === "rectangle" || tool === "ellipse") {
             placeBasic(tool, sheetPoint(event));
             return;
@@ -1571,7 +1825,12 @@ export function MifaDesigner() {
           }
           const width = mark.width ?? SYMBOL_SIZE[mark.symbol].width;
           const height = mark.height ?? SYMBOL_SIZE[mark.symbol].height;
-          beginMove(mark.id, sheetPoint(event), { x: mark.x, y: mark.y, width, height });
+          const point = sheetPoint(event);
+          if (doc.fixed?.[mark.id]) {
+            beginMarquee(point, false, mark.id);
+            return;
+          }
+          beginMove(mark.id, point, { x: mark.x, y: mark.y, width, height }, { x: event.clientX, y: event.clientY });
           event.currentTarget.setPointerCapture(event.pointerId);
         }}
         onDoubleClick={(event) => {
@@ -1591,25 +1850,45 @@ export function MifaDesigner() {
               height={innerSize(mark.width ?? 48, mark.height ?? 280, mark.turn).height}
               pattern={linePattern(mark.artwork) ?? "sequence"}
               frame={selectedNodeId === mark.id || group.includes(mark.id)}
+              ink={mark.color}
             />
           </Posed>
         ) : mark.artwork && ART_BY_ID[mark.artwork] ? (
           <Posed width={mark.width ?? 128} height={mark.height ?? 72} pose={mark}>
-            <VectorArt art={ART_BY_ID[mark.artwork]} width={innerSize(mark.width ?? 128, mark.height ?? 72, mark.turn).width} height={innerSize(mark.width ?? 128, mark.height ?? 72, mark.turn).height} selected={selectedNodeId === mark.id || group.includes(mark.id)} />
+            <VectorArt art={ART_BY_ID[mark.artwork]} width={innerSize(mark.width ?? 128, mark.height ?? 72, mark.turn).width} height={innerSize(mark.width ?? 128, mark.height ?? 72, mark.turn).height} selected={selectedNodeId === mark.id || group.includes(mark.id)} ink={mark.color} />
           </Posed>
         ) : mark.shape ? (
-          <BasicShape
+          <>
+            {mark.shape === "line" ? (
+              <span
+                className="absolute"
+                style={{
+                  left: (mark.width ?? 2) < 16 ? ((mark.width ?? 2) - 16) / 2 : 0,
+                  top: (mark.height ?? 2) < 16 ? ((mark.height ?? 2) - 16) / 2 : 0,
+                  width: Math.max(mark.width ?? 2, 16),
+                  height: Math.max(mark.height ?? 2, 16),
+                }}
+              />
+            ) : null}
+            <BasicShape
             shape={mark.shape}
             width={mark.width ?? 128}
             height={mark.height ?? 72}
+            flip={mark.flip}
             name={mark.name}
             color={mark.color}
             align={mark.align}
             bold={mark.bold}
             font={mark.font}
+            leading={mark.leading}
+            tracking={mark.tracking}
+            face={mark.face}
             fill={mark.fill}
             border={mark.border}
             weight={mark.weight}
+            radius={mark.radius}
+            dash={mark.dash}
+            arrow={mark.arrow}
             runs={mark.runs}
             revision={textRevision}
             editing={editingTextId === mark.id}
@@ -1633,12 +1912,14 @@ export function MifaDesigner() {
               setHistory((current) => ({ past: [...current.past, origin].slice(-50), present: current.present, future: [] }));
             }}
           />
+          </>
         ) : (
           <SymbolShape
             symbol={mark.symbol}
             width={mark.width ?? SYMBOL_SIZE[mark.symbol].width}
             height={mark.height ?? SYMBOL_SIZE[mark.symbol].height}
             pose={mark}
+            color={mark.color}
             armed={selectedNodeId === mark.id || group.includes(mark.id)}
           />
         )}
@@ -1750,16 +2031,30 @@ export function MifaDesigner() {
     );
   }
 
-  function paintShape(patch: { fill?: string; border?: string; weight?: number }) {
+  function paintShape(patch: { fill?: string; border?: string; weight?: number; dash?: string; arrow?: ArrowEnds; radius?: number | "full" | { step: number } }) {
     const ids = new Set(shapeItems.map((item) => item.id));
+    const { radius, ...look } = patch;
     commit((current) => ({
       ...current,
       marks: (current.marks ?? []).map((mark) => {
         if (!ids.has(mark.id)) return mark;
-        const next = { ...mark, ...patch };
+        const next = { ...mark, ...look };
+        if (mark.shape !== "line") {
+          delete next.dash;
+          delete next.arrow;
+        }
         if (!next.fill || next.fill.toLowerCase() === "#ffffff") delete next.fill;
         if (!next.border || next.border.toLowerCase() === "#202124") delete next.border;
         if (next.weight === undefined || next.weight === 1) delete next.weight;
+        if (!next.dash) delete next.dash;
+        if (!next.arrow || next.arrow === "none") delete next.arrow;
+        if (radius !== undefined && mark.shape === "rectangle") {
+          const limit = Math.min(mark.width ?? 128, mark.height ?? 72) / 2;
+          const requested = radius === "full" ? limit : typeof radius === "number" ? radius : (mark.radius ?? 0) + radius.step;
+          const rounded = Math.round(Math.min(Math.max(0, requested), limit));
+          if (rounded > 0) next.radius = rounded;
+          else delete next.radius;
+        }
         return next;
       }),
     }));
@@ -1779,9 +2074,9 @@ export function MifaDesigner() {
     }));
   }
 
-  function paintText(patch: { color?: string; align?: TextAlign; bold?: boolean }) {
+  function paintText(patch: { color?: string; align?: TextAlign; bold?: boolean; leading?: number; tracking?: number; face?: TextFace | null }) {
     const range = activeTextRange();
-    if (range && patch.align === undefined && textItems.length === 1 && textItems[0]?.id === range.id) {
+    if (range && (patch.bold !== undefined || patch.color !== undefined) && patch.align === undefined && patch.leading === undefined && patch.tracking === undefined && patch.face === undefined && textItems.length === 1 && textItems[0]?.id === range.id) {
       writeTextRuns(range.id, (mark) => {
         const runs = textRuns(mark);
         if (patch.bold !== undefined) return styleTextRange(runs, range.start, range.end, { bold: !rangeBold(runs, range.start, range.end) });
@@ -1807,10 +2102,25 @@ export function MifaDesigner() {
           }
           return next;
         });
-        const next = packText({ ...mark, ...patch }, styled);
+        const { face: _face, ...rest } = patch;
+        const next = packText({ ...mark, ...rest, ...(patch.face === "serif" || patch.face === "mono" ? { face: patch.face } : {}) }, styled);
         if (!next.color || next.color.toLowerCase() === "#202124") delete next.color;
         if (!next.align || next.align === "center") delete next.align;
         if (!next.bold) delete next.bold;
+        if (patch.leading !== undefined) {
+          const leading = clampLeading(patch.leading);
+          if (leading === 1.25) delete next.leading;
+          else next.leading = leading;
+        }
+        if (patch.tracking !== undefined) {
+          const tracking = clampTracking(patch.tracking);
+          if (tracking === 0) delete next.tracking;
+          else next.tracking = tracking;
+        }
+        if (patch.face !== undefined) {
+          if (!patch.face || patch.face === "sans") delete next.face;
+          else next.face = patch.face;
+        }
         return fittedTextMark(next);
       }),
     }));
@@ -1948,8 +2258,10 @@ export function MifaDesigner() {
             sections={layerSections}
             selected={group.length ? group : selectedNodeId ? [selectedNodeId] : []}
             fixed={doc.fixed}
+            hidden={hidden}
             folded={layerFolded}
             onToggleFold={(id) => setLayerFolded((current) => ({ ...current, [id]: !current[id] }))}
+            onToggleHidden={(id) => toggleHidden([id])}
             onSelect={(id, extend) => {
               if (extend) toggleSelection(id);
               else {
@@ -1996,6 +2308,99 @@ export function MifaDesigner() {
         </div>
       ) : null}
       <div className="flex min-h-0 min-w-0 flex-1 flex-col">
+      {mode === "design" && (binding || linkFrom || textItems.length || shapeItems.length || symbolItems.length || selectedEdge) ? (
+        <div ref={formatBarRef} className="flex min-h-11 shrink-0 flex-wrap items-center border-b border-[#d0d7de] bg-white">
+          {binding ? (
+            <div className="flex items-center gap-3 px-3 text-sm">
+              Click the {bindTarget(binding.column)?.role === "line" ? "line" : "symbol"} this {FLOW_COLUMNS.find((column) => column.key === binding.column)?.header ?? "cell"} should use.
+              <button type="button" className="font-medium text-[#1b4f9c]" onClick={() => setBinding(null)}>
+                Cancel
+              </button>
+            </div>
+          ) : linkFrom ? (
+            <div className="flex items-center gap-3 px-3 text-sm">
+              {linkFrom.side ? "Click anywhere along the side this line should reach." : "Click anywhere along the side this line should leave."}
+              <button type="button" className="font-medium text-[#1b4f9c]" onClick={() => setLinkFrom(null)}>
+                Cancel
+              </button>
+            </div>
+          ) : textItems.length ? (
+            <TextStyleBar
+              onMouseDownCapture={() => {
+                const range = textSelection();
+                textRange.current = editingTextId && range && range.end > range.start ? { id: editingTextId, start: range.start, end: range.end } : null;
+              }}
+              color={sameValue(textItems.map((item) => (item.color ?? "#202124").toLowerCase())) ?? ""}
+              align={sameValue(textItems.map((item) => item.align ?? "center"))}
+              bold={textItems.every((item) => item.bold)}
+              size={sameValue(textItems.map((item) => item.font ?? 14))}
+              leading={sameValue(textItems.map((item) => item.leading ?? 1.25))}
+              tracking={sameValue(textItems.map((item) => item.tracking ?? 0))}
+              face={sameValue(textItems.map((item) => item.face ?? "sans"))}
+              onSmaller={() => stepTextSize(textItems, 4 / 5)}
+              onLarger={() => stepTextSize(textItems, 5 / 4)}
+              onSize={(font) => setTextSize(textItems, font)}
+              onLeading={(leading) => paintText({ leading })}
+              onTracking={(tracking) => paintText({ tracking })}
+              onFace={(face) => paintText({ face })}
+              onAlign={(align) => paintText({ align })}
+              onBold={() => paintText({ bold: !textItems.every((item) => item.bold) })}
+              onColor={(color) => paintText({ color })}
+            />
+          ) : shapeItems.length ? (
+            <ShapeStyleBar
+              line={shapeItems.every((item) => (doc.marks ?? []).some((mark) => mark.id === item.id && mark.shape === "line"))}
+              fill={sameValue(shapeItems.map((item) => (item.fill ?? "#ffffff").toLowerCase())) ?? ""}
+              border={sameValue(shapeItems.map((item) => (item.border ?? "#202124").toLowerCase())) ?? ""}
+              weight={sameValue(shapeItems.map((item) => item.weight ?? 1))}
+              dash={sameValue(shapeItems.map((item) => item.dash ?? "")) ?? ""}
+              arrow={sameValue(shapeItems.map((item) => item.arrow ?? "none")) ?? ""}
+              round={shapeItems.every((item) => (doc.marks ?? []).some((mark) => mark.id === item.id && mark.shape === "rectangle"))}
+              radius={sameValue(shapeItems.map((item) => item.radius ?? 0))}
+              oval={shapeItems.every((item) => (item.radius ?? 0) >= Math.min(item.box.width, item.box.height) / 2 - 0.5)}
+              onFill={(fill) => paintShape({ fill })}
+              onBorder={(border) => paintShape({ border, ...(shapeItems.every((item) => (item.weight ?? 1) === 0) ? { weight: 1 } : {}) })}
+              onWeight={(weight) => paintShape({ weight })}
+              onDash={(dash) => paintShape({ dash })}
+              onArrow={(arrow) => paintShape({ arrow })}
+              onRadius={(radius) => paintShape({ radius })}
+              onRounder={() => paintShape({ radius: { step: 2 } })}
+              onSharper={() => paintShape({ radius: { step: -2 } })}
+              onOval={() => paintShape({ radius: "full" })}
+            />
+          ) : symbolItems.length ? (
+            <SymbolStyleBar
+              flipped={symbolItems.every((item) => item.pose.flip)}
+              size={sameValue(symbolItems.map((item) => symbolPercent(item.box, item.natural.width, item.pose.turn)))}
+              onSmaller={() => resizePicked(symbolItems, 4 / 5)}
+              onLarger={() => resizePicked(symbolItems, 5 / 4)}
+              onSize={(percent) => setSymbolSize(symbolItems, percent)}
+              onFlip={() => flipPicked(symbolItems)}
+              onRotate={() => rotatePicked(symbolItems)}
+              color={sameValue(symbolItems.map((item) => (item.color ?? "#202124").toLowerCase())) ?? ""}
+              onColor={(color) => {
+                commit((current) =>
+                  symbolItems.reduce((next, item) => {
+                    const seeded = item.id.startsWith("icon:") && !next.icons?.[item.id.slice(5)] ? applyBox(next, item.id, item.box) : next;
+                    return writeInk(seeded, item.id, color);
+                  }, current),
+                );
+              }}
+              locked={flowSymbols ? symbolItems.every((item) => doc.locks?.[item.id]) : null}
+              onLock={() => holdSymbols(symbolItems)}
+            />
+          ) : selectedEdge ? (
+            <LineStyleBar
+              dash={lookOf(selectedEdge).dash}
+              color={lookOf(selectedEdge).stroke}
+              arrow={arrowOnScreen(lookOf(selectedEdge).arrow, screenArrow(selectedEdge))}
+              onDash={(dash) => paintEdge({ dash })}
+              onColor={(color) => paintEdge({ color })}
+              onArrow={(arrow) => paintEdge({ arrow: arrowOnScreen(arrow, screenArrow(selectedEdge)) })}
+            />
+          ) : null}
+        </div>
+      ) : null}
       <div
         ref={viewportRef}
         className="relative min-h-0 flex-1 overflow-hidden"
@@ -2007,7 +2412,7 @@ export function MifaDesigner() {
           ref={sheetRef}
             className={cn(
               "relative bg-white shadow-sm select-none",
-              mode === "design" && (tool === "add" || tool === "text" || tool === "rectangle" || tool === "ellipse") && "cursor-crosshair",
+              mode === "design" && (tool === "add" || tool === "text" || tool === "rectangle" || tool === "ellipse" || tool === "line") && "cursor-crosshair",
             )}
           style={{
               width: sheetWidth,
@@ -2029,7 +2434,7 @@ export function MifaDesigner() {
             <div className="pointer-events-none absolute inset-0">
               {layers.back.map((id) => renderPiece(id))}
             </div>
-            <svg className="absolute inset-0 z-[1] h-full w-full overflow-visible" style={{ pointerEvents: "none" }}>
+            <svg className="absolute inset-0 z-[3] h-full w-full overflow-visible" style={{ pointerEvents: "none" }}>
             <defs>
                 {[...new Set(visibleEdges.map((edge) => lookOf(edge).stroke))].map((color) => (
                   <g key={color}>
@@ -2050,6 +2455,7 @@ export function MifaDesigner() {
                 const style = lookOf(edge);
                 const selected = selectedEdgeId === edge.id;
                 const marker = markerId(style.stroke);
+                const strokeWidth = activePath?.edges.has(edge.id) ? 2.4 / Math.max(view.zoom, 0.05) : 1.7;
                 const drawn = strokeAround(
                   route.points,
                   lineIcons.filter((icon) => icon.edgeId === edge.id),
@@ -2057,17 +2463,19 @@ export function MifaDesigner() {
               return (
                 <g
                   key={edge.id}
-                  style={{ opacity: opacityFor("edge", edge.id), transition: "opacity 140ms ease", pointerEvents: "auto" }}
+                  style={{ opacity: opacityFor("edge", edge.id), transition: "opacity 140ms ease", pointerEvents: pieceHidden("edge", edge.id) ? "none" : "auto" }}
                     onPointerEnter={() => mode === "preview" && setHover({ id: edge.id, label: edge.label || "Line", flowIds: edge.flowIds })}
                     onPointerLeave={() => mode === "preview" && setHover(null)}
                 >
                   <path
-                    d={route.path}
+                    d={drawn || route.path}
                       role="button"
                       aria-label={`${edge.kind === "empty" ? "Empty return" : edge.kind === "information" ? "Information" : "Material"} line${edge.label ? `, ${edge.label}` : ""}`}
                       fill="none"
-                      stroke="transparent"
-                      strokeWidth={uiPx(view.zoom, 16)}
+                      stroke="#202124"
+                      strokeOpacity={0}
+                      strokeWidth={uiPx(view.zoom, 22)}
+                      strokeLinecap="butt"
                       style={{ pointerEvents: "stroke", cursor: mode === "design" && tool === "select" ? "grab" : undefined }}
                       onPointerDown={(event) => onEdgePointerDown(event, edge.id)}
                       onContextMenu={(event) => mode === "design" && openEdgeMenu(event, edge.id, null)}
@@ -2079,12 +2487,20 @@ export function MifaDesigner() {
                       d={drawn || route.path}
                     fill="none"
                     stroke={style.stroke}
-                      strokeWidth={activePath?.edges.has(edge.id) ? 2.4 / Math.max(view.zoom, 0.05) : 1.7}
+                      strokeWidth={strokeWidth}
                       strokeDasharray={style.dash || undefined}
+                      strokeLinejoin="miter"
+                      strokeLinecap="butt"
+                      strokeMiterlimit={2}
                       style={{ pointerEvents: "none" }}
                       markerEnd={style.arrow === "end" || style.arrow === "both" ? `url(#arrow-end-${marker})` : undefined}
                       markerStart={style.arrow === "start" || style.arrow === "both" ? `url(#arrow-start-${marker})` : undefined}
                   />
+                    {style.arrow && style.arrow !== "none"
+                      ? cornerArrowHeads(route.points, style.arrow !== "start").map((head, index) => (
+                          <polygon key={`turn-${index}`} points={turnArrowPoints(head, 11, 8, strokeWidth, 0.5 / (Math.max(view.zoom, 0.05) * (window.devicePixelRatio || 1)))} fill={style.stroke} style={{ pointerEvents: "none" }} />
+                        ))
+                      : null}
                 </g>
               );
             })}
@@ -2110,6 +2526,7 @@ export function MifaDesigner() {
                   event.preventDefault();
                   const shaped = marks.find((mark) => mark.id === selectedNodeId);
                   const node = sheet.nodes.find((item) => item.id === selectedNodeId);
+                  const drawnLine = shaped?.shape === "line";
                   const basic = shaped?.shape === "rectangle" || shaped?.shape === "ellipse";
                   const writing = shaped?.shape === "text";
                   const stretch = node?.symbol === "production" || shaped?.symbol === "production" || linePattern(shaped?.artwork);
@@ -2122,9 +2539,9 @@ export function MifaDesigner() {
                     origin: doc,
                     moved: false,
                     circle: shaped?.shape === "ellipse",
-                    ratio: basic || stretch || writing ? undefined : box.width / Math.max(box.height, 1),
-                    minWidth: basic ? 16 : writing ? 8 : stretch ? 40 : 8,
-                    minHeight: basic ? 16 : writing ? 8 : stretch ? 40 : 8,
+                    ratio: basic || drawnLine || stretch || writing ? undefined : box.width / Math.max(box.height, 1),
+                    minWidth: drawnLine ? 2 : basic ? 16 : writing ? 8 : stretch ? 40 : 8,
+                    minHeight: drawnLine ? 2 : basic ? 16 : writing ? 8 : stretch ? 40 : 8,
                     ...(writing ? { text: { font: shaped.font ?? 14, runs: shaped.runs } } : {}),
                   };
                   event.currentTarget.setPointerCapture(event.pointerId);
@@ -2133,10 +2550,40 @@ export function MifaDesigner() {
             ) : null}
             {mode === "design"
               ? boxesRef.current
-                  .filter((item) => (item.id === selectedNodeId || item.id === linkFrom) && !item.id.startsWith("icon:"))
-                  .map((item) => (
-                    <EdgePorts key={`port-${item.id}`} box={item} zoom={view.zoom} armed={Boolean(linkFrom) || selectedNodeId === item.id} onConnect={() => onPort(item.id)} />
-                  ))
+                  .filter((item) => {
+                    if (item.id.startsWith("icon:")) return false;
+                    if ((doc.marks ?? []).some((mark) => mark.id === item.id && mark.shape === "line")) return false;
+                    if (selectedEdge && (item.id === selectedEdge.from || item.id === selectedEdge.to)) return true;
+                    return Boolean(linkFrom) || item.id === selectedNodeId;
+                  })
+                  .map((item) => {
+                    const lineEnd = selectedEdge && !linkFrom && (item.id === selectedEdge.from || item.id === selectedEdge.to);
+                    const fromBox = selectedEdge ? nodeBox(selectedEdge.from) : null;
+                    const toBox = selectedEdge ? nodeBox(selectedEdge.to) : null;
+                    const aimed = lineEnd && fromBox && toBox ? edgeRoute(fromBox, toBox, doc.bends?.[selectedEdge.id], lanes.get(selectedEdge.id) ?? 0, sheet) : null;
+                    const hint = lineEnd && item.id === selectedEdge?.from ? "Leave from this side" : lineEnd && item.id === selectedEdge?.to ? "Arrive on this side" : "Draw a line";
+                    return (
+                    <EdgePorts
+                      key={`port-${item.id}`}
+                      id={item.id}
+                      box={item}
+                      zoom={view.zoom}
+                      armed={!linkFrom && (item.id === selectedNodeId || Boolean(lineEnd))}
+                      revealed={Boolean(linkFrom) && portHover === item.id}
+                      reach={Boolean(linkFrom)}
+                      chosen={linkFrom?.id === item.id ? linkFrom.side ?? null : aimed && item.id === selectedEdge?.from ? aimed.from.side : aimed && item.id === selectedEdge?.to ? aimed.to.side : null}
+                      hint={hint}
+                      onConnect={(side, event) => {
+                        if (lineEnd && selectedEdge) {
+                          aimLine(selectedEdge.id, item.id === selectedEdge.from ? "from" : "to", side);
+                          return;
+                        }
+                        onPort(item.id, side, sheetPoint(event));
+                      }}
+                      onHover={(over) => setPortHover((current) => (over ? item.id : current === item.id ? null : current))}
+                    />
+                    );
+                  })
               : null}
             {groupOutline ? (
               <>
@@ -2174,8 +2621,14 @@ export function MifaDesigner() {
             {marquee && (marquee.width > 0 || marquee.height > 0) ? (
               <div className="pointer-events-none absolute z-30 border border-[#1b4f9c] bg-[#1b4f9c]/10" style={{ left: marquee.x, top: marquee.y, width: marquee.width, height: marquee.height }} />
             ) : null}
+            {lineDraft && lineDraft.width > 0 ? (
+              <svg className="pointer-events-none absolute z-30 overflow-visible" style={{ left: lineDraft.x, top: lineDraft.y }} width={lineDraft.width} height={lineDraft.height} aria-hidden="true">
+                <line {...lineEnds(lineDraft.width, lineDraft.height, lineDraft.flip, 2)} stroke="#202124" strokeLinecap="round" />
+              </svg>
+            ) : null}
             {mode === "design" && tool === "select"
               ? visibleEdges.flatMap((edge) => {
+                  if (pieceHidden("edge", edge.id)) return [];
                   const from = nodeBox(edge.from);
                   const to = nodeBox(edge.to);
                   if (!from || !to) return [];
@@ -2193,7 +2646,33 @@ export function MifaDesigner() {
                   const grip = uiPx(view.zoom, selected ? 18 : 16);
                   const mark = uiPx(view.zoom, selected ? 10 : 8);
                   const hair = uiPx(view.zoom, 1);
+                  const lineName = `${edge.kind === "empty" ? "Empty return" : edge.kind === "information" ? "Information" : "Material"} line${edge.label ? `, ${edge.label}` : ""}`;
+                  const hits = visibleSegments(route.points, lineIcons.filter((icon) => icon.edgeId === edge.id)).map((segment, index) => {
+                    const dx = segment.x2 - segment.x1;
+                    const dy = segment.y2 - segment.y1;
+                    const length = Math.hypot(dx, dy);
+                    if (length < 2) return null;
+                    return (
+                      <div
+                        key={`${edge.id}-hit-${index}`}
+              role="button"
+                        aria-label={lineName}
+                        title="Drag to move this line. Right-click to add a corner."
+                        className="absolute z-[15] cursor-grab active:cursor-grabbing"
+              style={{
+                          left: (segment.x1 + segment.x2) / 2,
+                          top: (segment.y1 + segment.y2) / 2,
+                          width: length,
+                          height: uiPx(view.zoom, 22),
+                          transform: `translate(-50%, -50%) rotate(${(Math.atan2(dy, dx) * 180) / Math.PI}deg)`,
+                        }}
+                        onPointerDown={(event) => onEdgePointerDown(event, edge.id)}
+                        onContextMenu={(event) => openEdgeMenu(event, edge.id, null)}
+                      />
+                    );
+                  });
                   return [
+                    ...hits,
                     ...heads.map((head) => (
                       <div
                         key={`${edge.id}-${head.key}`}
@@ -2231,9 +2710,14 @@ export function MifaDesigner() {
               tabIndex={0}
                 aria-label={icon.art.name}
                 className={cn("absolute z-[12]", mode === "design" && tool === "select" && !doc.fixed?.[icon.id] && "cursor-grab active:cursor-grabbing")}
-                style={{ left: icon.x, top: icon.y, width: icon.width, height: icon.height, opacity: opacityFor("edge", icon.edgeId) }}
+                style={{ left: icon.x, top: icon.y, width: icon.width, height: icon.height, opacity: opacityFor("edge", icon.edgeId), pointerEvents: pieceHidden("edge", icon.edgeId) ? "none" : undefined }}
                 onPointerDown={(event) => {
                   if (spaceRef.current || event.button !== 0) return;
+                  if (mode === "design" && tool === "line") {
+                    event.stopPropagation();
+                    beginLine(sheetPoint(event), event);
+                    return;
+                  }
                   if (mode === "design" && (tool === "text" || tool === "rectangle" || tool === "ellipse")) {
                     event.stopPropagation();
                     placeBasic(tool, sheetPoint(event));
@@ -2263,14 +2747,14 @@ export function MifaDesigner() {
                     toggleSelection(icon.id);
                     return;
                   }
-                  beginMove(icon.id, sheetPoint(event), icon);
+                  beginMove(icon.id, sheetPoint(event), icon, { x: event.clientX, y: event.clientY });
                   event.currentTarget.setPointerCapture(event.pointerId);
                 }}
               onPointerMove={onNodePointerMove}
               onPointerUp={onNodePointerUp}
               >
                 <Posed width={icon.width} height={icon.height} pose={icon}>
-                  <VectorArt art={icon.art} width={innerSize(icon.width, icon.height, icon.turn).width} height={innerSize(icon.width, icon.height, icon.turn).height} selected={selectedNodeId === icon.id || group.includes(icon.id)} />
+                  <VectorArt art={icon.art} width={innerSize(icon.width, icon.height, icon.turn).width} height={innerSize(icon.width, icon.height, icon.turn).height} selected={selectedNodeId === icon.id || group.includes(icon.id)} ink={icon.color} />
                 </Posed>
             </div>
           ))}
@@ -2288,7 +2772,7 @@ export function MifaDesigner() {
                 const route = edgeRoute(from, to, doc.bends?.[edge.id], lanes.get(edge.id) ?? 0, sheet);
                 const textWidth = Math.max(28, caption.length * 6.4 + 12);
               return (
-                <g key={edge.id} transform={`translate(${route.label.x} ${route.label.y})`} style={{ opacity: opacityFor("edge", edge.id) }}>
+                <g key={edge.id} transform={`translate(${route.label.x} ${route.label.y})`} style={{ opacity: opacityFor("edge", edge.id), pointerEvents: pieceHidden("edge", edge.id) ? "none" : undefined }}>
                   <rect x={-textWidth / 2} y={-10} width={textWidth} height={18} rx={3} fill="#fff" stroke="#d0d7de" />
                   <text y={3} textAnchor="middle" fill="#202124" fontSize={11} fontFamily="inherit">
                       {caption}
@@ -2328,77 +2812,6 @@ export function MifaDesigner() {
             <Plus />
           </Button>
         </div>
-        {mode === "design" && binding ? (
-          <div className="absolute top-3 left-1/2 z-40 flex -translate-x-1/2 items-center gap-3 rounded-lg border border-[#1b4f9c] bg-white px-3 py-2 text-sm shadow-sm">
-            Click the {bindTarget(binding.column)?.role === "line" ? "line" : "symbol"} this {FLOW_COLUMNS.find((column) => column.key === binding.column)?.header ?? "cell"} should use.
-            <Tip label="Cancel binding">
-              <button type="button" className="font-medium text-[#1b4f9c]" onClick={() => setBinding(null)}>
-                Cancel
-              </button>
-            </Tip>
-          </div>
-        ) : null}
-        {mode === "design" && linkFrom && !binding ? (
-          <div className="absolute top-3 left-1/2 z-40 flex -translate-x-1/2 items-center gap-3 rounded-lg border border-[#1b4f9c] bg-white px-3 py-2 text-sm shadow-sm">
-            Click the symbol this line should reach.
-            <Tip label="Cancel line">
-              <button type="button" className="font-medium text-[#1b4f9c]" onClick={() => setLinkFrom(null)}>
-                Cancel
-              </button>
-            </Tip>
-          </div>
-        ) : null}
-        {mode === "design" && !linkFrom && textItems.length ? (
-          <TextStyleBar
-            onMouseDownCapture={() => {
-              const range = textSelection();
-              textRange.current = editingTextId && range && range.end > range.start ? { id: editingTextId, start: range.start, end: range.end } : null;
-            }}
-            color={sameValue(textItems.map((item) => (item.color ?? "#202124").toLowerCase())) ?? ""}
-            align={sameValue(textItems.map((item) => item.align ?? "center"))}
-            bold={textItems.every((item) => item.bold)}
-            size={sameValue(textItems.map((item) => item.font ?? 14))}
-            onSmaller={() => stepTextSize(textItems, 4 / 5)}
-            onLarger={() => stepTextSize(textItems, 5 / 4)}
-            onSize={(font) => setTextSize(textItems, font)}
-            onAlign={(align) => paintText({ align })}
-            onBold={() => paintText({ bold: !textItems.every((item) => item.bold) })}
-            onColor={(color) => paintText({ color })}
-          />
-        ) : null}
-        {mode === "design" && !linkFrom && shapeItems.length ? (
-          <ShapeStyleBar
-            fill={sameValue(shapeItems.map((item) => (item.fill ?? "#ffffff").toLowerCase())) ?? ""}
-            border={sameValue(shapeItems.map((item) => (item.border ?? "#202124").toLowerCase())) ?? ""}
-            weight={sameValue(shapeItems.map((item) => item.weight ?? 1))}
-            onFill={(fill) => paintShape({ fill })}
-            onBorder={(border) => paintShape({ border, ...(shapeItems.every((item) => (item.weight ?? 1) === 0) ? { weight: 1 } : {}) })}
-            onWeight={(weight) => paintShape({ weight })}
-          />
-        ) : null}
-        {mode === "design" && !linkFrom && symbolItems.length ? (
-          <SymbolStyleBar
-            flipped={symbolItems.every((item) => item.pose.flip)}
-            size={sameValue(symbolItems.map((item) => symbolPercent(item.box, item.natural.width, item.pose.turn)))}
-            onSmaller={() => resizePicked(symbolItems, 4 / 5)}
-            onLarger={() => resizePicked(symbolItems, 5 / 4)}
-            onSize={(percent) => setSymbolSize(symbolItems, percent)}
-            onFlip={() => flipPicked(symbolItems)}
-            onRotate={() => rotatePicked(symbolItems)}
-            locked={flowSymbols ? symbolItems.every((item) => doc.locks?.[item.id]) : null}
-            onLock={() => holdSymbols(symbolItems)}
-          />
-        ) : null}
-        {mode === "design" && selectedEdge && !linkFrom ? (
-          <LineStyleBar
-            dash={lookOf(selectedEdge).dash}
-            color={lookOf(selectedEdge).stroke}
-            arrow={arrowOnScreen(lookOf(selectedEdge).arrow, screenArrow(selectedEdge))}
-            onDash={(dash) => paintEdge({ dash })}
-            onColor={(color) => paintEdge({ color })}
-            onArrow={(arrow) => paintEdge({ arrow: arrowOnScreen(arrow, screenArrow(selectedEdge)) })}
-          />
-        ) : null}
         {mode === "preview" && hover ? <FlowNote sheet={sheet} hover={hover} links={drawnEdges} /> : null}
       </div>
 
@@ -2426,6 +2839,14 @@ export function MifaDesigner() {
           <Field label="Diversity" value={project.diversity} onChange={(value) => patchProject("diversity", value)} width="w-36" />
           <Field label="Updated" value={project.updated} onChange={(value) => patchProject("updated", value)} width="w-28" />
           <div className="ml-auto flex items-center gap-1">
+              <div role="tablist" aria-label="Data bar" className="mr-1 flex rounded-md border border-[#d0d7de] p-0.5">
+                <button type="button" role="tab" aria-selected={dataView === "lanes"} className={cn("h-7 rounded px-2 text-[12px]", dataView === "lanes" ? "bg-[#e8f0fe] font-medium text-[#1b4f9c]" : "text-[#3c4043] hover:bg-[#e8eaed]")} onClick={() => setDataView("lanes")}>
+                  Lanes
+                </button>
+                <button type="button" role="tab" aria-selected={dataView === "table"} className={cn("h-7 rounded px-2 text-[12px]", dataView === "table" ? "bg-[#e8f0fe] font-medium text-[#1b4f9c]" : "text-[#3c4043] hover:bg-[#e8eaed]")} onClick={() => setDataView("table")}>
+                  Table
+                </button>
+              </div>
               <input
                 ref={fileRef}
                 type="file"
@@ -2452,7 +2873,61 @@ export function MifaDesigner() {
             </Button>
           </div>
         </div>
-        <div className="min-h-0 flex-1 overflow-auto">
+        <div data-sheet-data="" className="min-h-0 flex-1 overflow-auto">
+          {dataView === "lanes" ? (
+            <FlowLanes
+              flows={doc.flows}
+              nodes={sheet.nodes}
+              edges={visibleEdges}
+              marks={marks}
+              icons={lineIcons.map((icon) => ({ id: icon.id, edgeId: icon.edgeId, name: icon.art.name }))}
+              boxes={boxesRef.current}
+              fixed={doc.fixed}
+              hidden={hidden}
+              folded={laneFolded}
+              selectedNodeId={selectedNodeId}
+              selectedEdgeId={selectedEdgeId}
+              selectedFlowId={selectedFlowId}
+              group={group}
+              binding={binding}
+              onToggleFold={(id) => setLaneFolded((current) => ({ ...current, [id]: !current[id] }))}
+              onToggleHidden={toggleHidden}
+              onLock={(id) => toggleLayerLock([id])}
+              onFlow={(id) => {
+                setSelectedFlowId(id);
+                setSelectedNodeId(null);
+                setSelectedEdgeId(null);
+                setGroup([]);
+              }}
+              onPiece={(id, flowId, role) => {
+                setSelectedFlowId(flowId);
+                setLinkFrom(null);
+                setTool("select");
+                if (role === "edge") {
+                  setSelectedEdgeId(id);
+                  setSelectedNodeId(null);
+                  setGroup([]);
+                } else {
+                  setSelectedNodeId(id);
+                  setGroup([id]);
+                  setSelectedEdgeId(null);
+                }
+              }}
+              onPatch={patchFlow}
+              onDelete={deleteFlow}
+              onBind={(flowId, column) => {
+                setSelectedFlowId(flowId);
+                setSelectedNodeId(null);
+                setSelectedEdgeId(null);
+                setGroup([]);
+                setLinkFrom(null);
+                setTool("select");
+                setArmed(null);
+                setBinding({ flowId, column });
+                setNotice("");
+              }}
+            />
+          ) : (
           <table className="border-collapse text-left text-[12px]">
             <thead className="sticky top-0 z-10 bg-[#f4f6f8]">
               <tr>
@@ -2558,6 +3033,7 @@ export function MifaDesigner() {
               })}
             </tbody>
           </table>
+          )}
         </div>
       </section>
       ) : mode === "design" ? (
@@ -2619,8 +3095,8 @@ export function MifaDesigner() {
               ) : null}
             </>
           ) : null}
-          {!menu.edgeId && menu.id && linkFrom && linkFrom !== menu.id ? <MenuItem label="Connect the line here" onClick={() => { const id = menu.id; setMenu(null); if (id) finishLink(linkFrom, id); }} /> : null}
-          {!menu.edgeId && menu.id ? <MenuItem label="Draw a line" onClick={() => { const id = menu.id; setMenu(null); if (!id) return; setLinkFrom(id); setSelectedNodeId(id); setGroup([id]); setSelectedEdgeId(null); setTool("select"); }} /> : null}
+          {!menu.edgeId && menu.id && linkFrom && linkFrom.id !== menu.id ? <MenuItem label="Connect the line here" onClick={() => { const id = menu.id; setMenu(null); if (id) finishLink(linkFrom.id, id); }} /> : null}
+          {!menu.edgeId && menu.id ? <MenuItem label="Draw a line" onClick={() => { const id = menu.id; setMenu(null); if (!id) return; setLinkFrom({ id }); setSelectedNodeId(id); setGroup([id]); setSelectedEdgeId(null); setTool("select"); }} /> : null}
           {!menu.edgeId && menu.id ? <MenuItem label="Copy" onClick={() => actions.current.copy()} /> : null}
           {!menu.edgeId && menu.id ? (
             <MenuItem
@@ -2633,7 +3109,8 @@ export function MifaDesigner() {
               }}
             />
           ) : null}
-          {!menu.edgeId && canPaste ? <MenuItem label="Paste" onClick={() => actions.current.paste()} /> : null}
+          {!menu.edgeId && canPaste ? <MenuItem label="Paste" shortcut={commandKey("V")} onClick={() => actions.current.paste(menu.at)} /> : null}
+          {!menu.edgeId && canPaste ? <MenuItem label="Paste in place" shortcut={commandKey("⇧V")} onClick={() => actions.current.paste("place")} /> : null}
           {!menu.edgeId && menu.id ? <MenuItem label="Bring to front" onClick={() => menu.id && restack(menu.id, "front")} /> : null}
           {!menu.edgeId && menu.id ? <MenuItem label="Send to back" onClick={() => menu.id && restack(menu.id, "back")} /> : null}
           {!menu.edgeId && menu.id ? <MenuItem label="Delete" onClick={() => menu.id && deleteSymbol(menu.id)} /> : null}
@@ -2645,11 +3122,17 @@ export function MifaDesigner() {
   );
 }
 
-function MenuItem({ label, onClick }: { label: string; onClick: () => void }) {
+function commandKey(key: string) {
+  const mac = typeof navigator !== "undefined" && /Mac|iPhone|iPad/.test(navigator.platform);
+  return mac ? `⌘${key}` : `Ctrl+${key.replace("⇧", "Shift+")}`;
+}
+
+function MenuItem({ label, shortcut, onClick }: { label: string; shortcut?: string; onClick: () => void }) {
   return (
-    <Tip label={label}>
-      <button type="button" className="block w-full px-3 py-1.5 text-left text-sm hover:bg-[#e8f0fe]" onClick={onClick}>
-        {label}
+    <Tip label={shortcut ? `${label} (${shortcut})` : label}>
+      <button type="button" className="flex w-full items-center justify-between gap-4 px-3 py-1.5 text-left text-sm hover:bg-[#e8f0fe]" onClick={onClick}>
+        <span>{label}</span>
+        {shortcut ? <span className="text-xs text-[#5f6368]">{shortcut}</span> : null}
       </button>
     </Tip>
   );
@@ -2688,7 +3171,7 @@ function endsOf(doc: MifaDocument, id: string) {
 function snapshotSymbol(
   doc: MifaDocument,
   nodes: SheetNode[],
-  icons: { id: string; art: SymbolArt; x: number; y: number; width: number; height: number; flip?: boolean; turn?: QuarterTurn }[],
+  icons: { id: string; art: SymbolArt; x: number; y: number; width: number; height: number; flip?: boolean; turn?: QuarterTurn; color?: string }[],
   id: string,
 ): Mark | null {
   const mark = doc.marks?.find((item) => item.id === id);
@@ -2706,6 +3189,7 @@ function snapshotSymbol(
       height: node.height,
       ...(pose?.flip ? { flip: true } : {}),
       ...(pose?.turn ? { turn: pose.turn } : {}),
+      ...(pose?.color ? { color: pose.color } : {}),
     };
   }
   const icon = icons.find((item) => item.id === id);
@@ -2721,6 +3205,7 @@ function snapshotSymbol(
     height: icon.height,
     ...(icon.flip ? { flip: true } : {}),
     ...(icon.turn ? { turn: icon.turn } : {}),
+    ...(icon.color ? { color: icon.color } : {}),
   };
 }
 
@@ -2766,7 +3251,7 @@ function applyBox(doc: MifaDocument, id: string, box: { x: number; y: number; wi
   if (id.startsWith("icon:")) {
     const key = id.slice(5);
     const prev = doc.icons?.[key];
-    return { ...doc, icons: { ...doc.icons, [key]: { ...box, ...(prev?.flip ? { flip: true } : {}), ...(prev?.turn ? { turn: prev.turn } : {}), ...(prev?.placed === false ? { placed: false as const } : {}), ...(prev?.placed === true ? { placed: true as const } : {}) } } };
+    return { ...doc, icons: { ...doc.icons, [key]: { ...box, ...(prev?.flip ? { flip: true } : {}), ...(prev?.turn ? { turn: prev.turn } : {}), ...(prev?.color ? { color: prev.color } : {}), ...(prev?.placed === false ? { placed: false as const } : {}), ...(prev?.placed === true ? { placed: true as const } : {}) } } };
   }
   if (id.startsWith("mark-")) {
     return { ...doc, marks: (doc.marks ?? []).map((mark) => (mark.id === id ? { ...mark, ...box } : mark)) };
@@ -2848,6 +3333,7 @@ function pieceName(id: string, nodes: SheetNode[], marks: Mark[], icons: { id: s
   if (mark.name.trim()) return mark.name.trim();
   if (mark.shape === "text") return "Text";
   if (mark.shape === "ellipse") return "Circle";
+  if (mark.shape === "line") return "Line";
   if (mark.shape === "rectangle") return "Rectangle";
   return mark.artwork ? "Symbol" : "Layer";
 }
@@ -2907,8 +3393,10 @@ function LayerPanel({
   sections,
   selected,
   fixed,
+  hidden,
   folded,
   onToggleFold,
+  onToggleHidden,
   onSelect,
   onLock,
   onClose,
@@ -2916,8 +3404,10 @@ function LayerPanel({
   sections: LayerSection[];
   selected: string[];
   fixed?: Record<string, true>;
+  hidden: Record<string, true>;
   folded: Record<string, boolean>;
   onToggleFold: (id: string) => void;
+  onToggleHidden: (id: string) => void;
   onSelect: (id: string, extend: boolean) => void;
   onLock: (id: string) => void;
   onClose: () => void;
@@ -2936,7 +3426,7 @@ function LayerPanel({
             <section key={section.id}>
               <p className="px-3 pt-2 pb-1 text-[10px] font-semibold tracking-wide text-[#5f6368] uppercase">{section.title}</p>
               {section.rows.map((row) => (
-                <LayerBranchRow key={row.id} row={row} depth={0} selected={selected} fixed={fixed} folded={folded} onToggleFold={onToggleFold} onSelect={onSelect} onLock={onLock} />
+                <LayerBranchRow key={row.id} row={row} depth={0} selected={selected} fixed={fixed} hidden={hidden} folded={folded} onToggleFold={onToggleFold} onToggleHidden={onToggleHidden} onSelect={onSelect} onLock={onLock} />
               ))}
             </section>
           ))
@@ -2953,8 +3443,10 @@ function LayerBranchRow({
   depth,
   selected,
   fixed,
+  hidden,
   folded,
   onToggleFold,
+  onToggleHidden,
   onSelect,
   onLock,
 }: {
@@ -2962,17 +3454,20 @@ function LayerBranchRow({
   depth: number;
   selected: string[];
   fixed?: Record<string, true>;
+  hidden: Record<string, true>;
   folded: Record<string, boolean>;
   onToggleFold: (id: string) => void;
+  onToggleHidden: (id: string) => void;
   onSelect: (id: string, extend: boolean) => void;
   onLock: (id: string) => void;
 }) {
   const open = !folded[row.id];
   const on = selected.includes(row.id);
   const locked = Boolean(fixed?.[row.id]);
+  const off = Boolean(hidden[row.id]);
   return (
     <>
-      <div className={cn("group flex items-center pr-1", on ? "bg-[#e8f0fe]" : "hover:bg-[#f4f6f8]")} style={{ paddingLeft: 8 + depth * 14 }}>
+      <div className={cn("group flex items-center pr-1", on ? "bg-[#e8f0fe]" : "hover:bg-[#f4f6f8]", off && "opacity-45")} style={{ paddingLeft: 8 + depth * 14 }}>
         {row.children.length ? (
           <button type="button" aria-label={open ? `Collapse ${row.name}` : `Expand ${row.name}`} className="flex size-5 shrink-0 items-center justify-center rounded text-[#5f6368]" onClick={() => onToggleFold(row.id)}>
             {open ? <ChevronDown className="size-3.5" /> : <ChevronRight className="size-3.5" />}
@@ -2983,11 +3478,14 @@ function LayerBranchRow({
         <button type="button" className={cn("min-w-0 flex-1 truncate py-1 text-left text-[13px]", on && "font-medium text-[#174ea6]")} onClick={(event) => onSelect(row.id, event.shiftKey || event.metaKey || event.ctrlKey)}>
           {row.name}
         </button>
+        <button type="button" aria-label={off ? `Show ${row.name}` : `Hide ${row.name}`} aria-pressed={off} className="flex size-6 shrink-0 items-center justify-center rounded text-[#5f6368] hover:text-[#202124]" onClick={() => onToggleHidden(row.id)}>
+          {off ? <EyeOff className="size-3.5" /> : <Eye className="size-3.5" />}
+        </button>
         <button type="button" aria-label={locked ? `Unlock ${row.name}` : `Lock ${row.name}`} aria-pressed={locked} className={cn("flex size-6 shrink-0 items-center justify-center rounded", locked ? "text-[#1b4f9c]" : "text-[#9aa0a6] hover:text-[#202124]")} onClick={() => onLock(row.id)}>
           {locked ? <Lock className="size-3.5" /> : <LockOpen className="size-3.5" />}
         </button>
       </div>
-      {open ? row.children.map((child) => <LayerBranchRow key={child.id} row={child} depth={depth + 1} selected={selected} fixed={fixed} folded={folded} onToggleFold={onToggleFold} onSelect={onSelect} onLock={onLock} />) : null}
+      {open ? row.children.map((child) => <LayerBranchRow key={child.id} row={child} depth={depth + 1} selected={selected} fixed={fixed} hidden={hidden} folded={folded} onToggleFold={onToggleFold} onToggleHidden={onToggleHidden} onSelect={onSelect} onLock={onLock} />) : null}
     </>
   );
 }
@@ -3009,16 +3507,18 @@ function SymbolRail({
   onSelect: () => void;
   onSymbols: () => void;
   onLayers: () => void;
-  onBasic: (tool: "text" | "rectangle" | "ellipse") => void;
+  onBasic: (tool: "text" | "rectangle" | "ellipse" | "line") => void;
 }) {
   const hint =
     tool === "add"
       ? "Click the sheet once to place it. Select returns after that."
       : tool === "text"
         ? "Click to place text. The tool stays on, including over a symbol."
-        : tool === "rectangle" || tool === "ellipse"
-          ? "Click the sheet once to place the shape. Select returns after that."
-          : armed?.link
+        : tool === "line"
+          ? "Drag a straight line. A click places a short horizontal one."
+          : tool === "rectangle" || tool === "ellipse"
+            ? "Click the sheet once to place the shape. Select returns after that."
+            : armed?.link
             ? `Select stays on. The next line is ${armed.name}.`
             : "Drag a symbol, or right-click it to draw a line.";
   return (
@@ -3040,6 +3540,11 @@ function SymbolRail({
       </RailButton>
       <RailButton label="Circle" title="Circle" active={tool === "ellipse"} onClick={() => onBasic("ellipse")}>
         <Circle />
+      </RailButton>
+      <RailButton label="Line" active={tool === "line"} onClick={() => onBasic("line")}>
+        <svg viewBox="0 0 16 16" aria-hidden="true">
+          <line x1="2.5" y1="13" x2="13.5" y2="3" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" />
+        </svg>
       </RailButton>
       <div className="mt-auto flex flex-col items-center gap-2 px-1.5 pb-2">
         {armed ? (
@@ -3253,22 +3758,28 @@ type ObjectPick = {
   align?: TextAlign;
   bold?: boolean;
   font?: number;
+  leading?: number;
+  tracking?: number;
+  face?: TextFace;
   fill?: string;
   border?: string;
   weight?: number;
+  radius?: number;
+  dash?: string;
+  arrow?: ArrowEnds;
 };
 
 function describeObject(
   doc: MifaDocument,
   nodes: SheetNode[],
   marks: Mark[],
-  icons: { id: string; art?: SymbolArt; x: number; y: number; width: number; height: number; flip?: boolean; turn?: QuarterTurn }[],
+  icons: { id: string; art?: SymbolArt; x: number; y: number; width: number; height: number; flip?: boolean; turn?: QuarterTurn; color?: string }[],
   id: string,
 ): ObjectPick | null {
   const icon = icons.find((item) => item.id === id);
   if (icon) {
-    const natural = icon.art ? fittedIconBox(artBounds(icon.art)) : { width: icon.width, height: icon.height };
-    return { id, kind: "symbol", box: icon, natural, pose: { flip: icon.flip, turn: icon.turn } };
+    const natural = icon.art ? iconArtBox(icon.art) : { width: icon.width, height: icon.height };
+    return { id, kind: "symbol", box: icon, natural, pose: { flip: icon.flip, turn: icon.turn }, color: icon.color };
   }
   const mark = marks.find((item) => item.id === id);
   if (mark) {
@@ -3280,15 +3791,47 @@ function describeObject(
     };
     const art = mark.artwork ? ART_BY_ID[mark.artwork] : undefined;
     const natural = art ? artBox(art) : SYMBOL_SIZE[mark.symbol];
-    if (mark.shape === "rectangle" || mark.shape === "ellipse") {
-      return { id, kind: "shape", box, natural: { width: box.width, height: box.height }, pose: {}, fill: mark.fill, border: mark.border, weight: mark.weight };
+    if (mark.shape === "rectangle" || mark.shape === "ellipse" || mark.shape === "line") {
+      return { id, kind: "shape", box, natural: { width: box.width, height: box.height }, pose: {}, fill: mark.fill, border: mark.border, weight: mark.weight, radius: mark.radius, dash: mark.dash, arrow: mark.arrow };
     }
-    if (mark.shape === "text") return { id, kind: "text", box, natural, pose: {}, color: mark.color, align: mark.align, bold: mark.bold, font: mark.font };
-    return { id, kind: "symbol", box, natural, pose: { flip: mark.flip, turn: mark.turn } };
+    if (mark.shape === "text") return { id, kind: "text", box, natural, pose: {}, color: mark.color, align: mark.align, bold: mark.bold, font: mark.font, leading: mark.leading, tracking: mark.tracking, face: mark.face };
+    return { id, kind: "symbol", box, natural, pose: { flip: mark.flip, turn: mark.turn }, color: mark.color };
   }
   const node = nodes.find((item) => item.id === id);
   if (!node) return null;
-  return { id, kind: "symbol", box: node, natural: SYMBOL_SIZE[node.symbol], pose: doc.poses?.[id] ?? {} };
+  return { id, kind: "symbol", box: node, natural: SYMBOL_SIZE[node.symbol], pose: doc.poses?.[id] ?? {}, color: doc.poses?.[id]?.color };
+}
+
+function writeInk(doc: MifaDocument, id: string, color: string): MifaDocument {
+  const ink = color.toLowerCase() === "#202124" ? undefined : color.toLowerCase();
+  if (id.startsWith("icon:")) {
+    const key = id.slice(5);
+    const box = doc.icons?.[key];
+    if (!box) return doc;
+    const next = { ...box };
+    if (ink) next.color = ink;
+    else delete next.color;
+    return { ...doc, icons: { ...doc.icons, [key]: next } };
+  }
+  if (id.startsWith("mark-")) {
+    return {
+      ...doc,
+      marks: (doc.marks ?? []).map((mark) => {
+        if (mark.id !== id || mark.shape) return mark;
+        const next = { ...mark };
+        if (ink) next.color = ink;
+        else delete next.color;
+        return next;
+      }),
+    };
+  }
+  const poses = { ...(doc.poses ?? {}) };
+  const next = { ...poses[id] };
+  if (ink) next.color = ink;
+  else delete next.color;
+  if (!next.flip && !next.turn && !next.color) delete poses[id];
+  else poses[id] = next;
+  return { ...doc, poses };
 }
 
 function writePose(doc: MifaDocument, id: string, pose: { flip?: boolean; turn?: QuarterTurn }): MifaDocument {
@@ -3320,8 +3863,9 @@ function writePose(doc: MifaDocument, id: string, pose: { flip?: boolean; turn?:
     };
   }
   const poses = { ...(doc.poses ?? {}) };
-  if (!flip && !turn) delete poses[id];
-  else poses[id] = { ...(flip ? { flip } : {}), ...(turn ? { turn } : {}) };
+  const color = poses[id]?.color;
+  if (!flip && !turn && !color) delete poses[id];
+  else poses[id] = { ...(flip ? { flip } : {}), ...(turn ? { turn } : {}), ...(color ? { color } : {}) };
   return { ...doc, poses };
 }
 
@@ -3349,6 +3893,8 @@ function SizeField({
   value,
   unit,
   label,
+  decrease = "Smaller",
+  increase = "Larger",
   onSmaller,
   onLarger,
   onValue,
@@ -3356,6 +3902,8 @@ function SizeField({
   value: number | null;
   unit: string;
   label: string;
+  decrease?: string;
+  increase?: string;
   onSmaller: () => void;
   onLarger: () => void;
   onValue: (value: number) => void;
@@ -3373,11 +3921,12 @@ function SizeField({
   }
 
   return (
-    <>
-      <Tip label="Smaller">
+    <div className="flex items-center gap-0.5 rounded-md border border-[#e6e9ee] bg-[#f7f8fa] pr-0.5 pl-2">
+      <span className="pr-1 text-[11px] font-medium whitespace-nowrap text-[#3c4043]">{label}</span>
+      <Tip label={decrease}>
         <button
           type="button"
-          aria-label="Smaller"
+          aria-label={decrease}
           className="flex size-7 items-center justify-center rounded-md hover:bg-[#e8eaed]"
           onMouseDown={(event) => event.preventDefault()}
           onClick={() => {
@@ -3395,7 +3944,7 @@ function SizeField({
             inputMode="numeric"
             value={shown}
             placeholder="—"
-            className="h-7 w-9 bg-transparent text-center text-[12px] font-medium tabular-nums outline-none"
+            className="h-7 w-11 bg-transparent text-center text-[12px] font-medium tabular-nums outline-none"
             onChange={(event) => setDraft(event.target.value)}
             onFocus={(event) => event.currentTarget.select()}
             onBlur={commitDraft}
@@ -3407,10 +3956,10 @@ function SizeField({
           <span className="pr-1 text-[10px] text-[#5f6368]">{unit}</span>
         </span>
       </Tip>
-      <Tip label="Larger">
+      <Tip label={increase}>
         <button
           type="button"
-          aria-label="Larger"
+          aria-label={increase}
           className="flex size-7 items-center justify-center rounded-md hover:bg-[#e8eaed]"
           onMouseDown={(event) => event.preventDefault()}
           onClick={() => {
@@ -3421,30 +3970,89 @@ function SizeField({
           <Plus className="size-3.5" />
         </button>
       </Tip>
+    </div>
+  );
+}
+
+function ColorSwatches({
+  colors,
+  value,
+  onColor,
+  prefix = "",
+  hollow = false,
+}: {
+  colors: readonly { id: string; label: string; color: string }[];
+  value: string;
+  onColor: (color: string) => void;
+  prefix?: string;
+  hollow?: boolean;
+}) {
+  const known = colors.some((item) => item.color === value);
+  const name = (label: string) => (prefix ? `${prefix} ${label.toLowerCase()}` : label);
+  return (
+    <>
+      {colors.map((item) => (
+        <Tip key={item.id} label={name(item.label)}>
+          <button
+            type="button"
+            aria-label={name(item.label)}
+            aria-pressed={value === item.color}
+            className={cn("size-5 rounded-full border", hollow ? "border-2 bg-white" : "", value === item.color ? "border-[#1b4f9c] ring-2 ring-[#1b4f9c]" : "border-[#d0d7de]")}
+            style={hollow ? { borderColor: item.color } : { background: item.color }}
+            onClick={() => onColor(item.color)}
+          />
+        </Tip>
+      ))}
+      <Tip label={name("Custom color")}>
+        <label
+          className={cn("relative size-5 overflow-hidden rounded-full border", hollow ? "border-2 bg-white" : "", value && !known ? "border-[#1b4f9c] ring-2 ring-[#1b4f9c]" : "border-[#d0d7de]")}
+          style={hollow ? { borderColor: value && !known ? value : "#5f6368" } : { background: value && !known ? value : "conic-gradient(#c5221f, #e37400, #ffe500, #00ff00, #00b0f0, #1b4f9c, #c5221f)" }}
+        >
+          <input
+            aria-label={name("Custom color")}
+            type="color"
+            value={/^#[0-9a-fA-F]{6}$/.test(value) ? value : "#202124"}
+            className="absolute inset-0 cursor-pointer opacity-0"
+            onChange={(event) => onColor(event.target.value.toLowerCase())}
+          />
+        </label>
+      </Tip>
     </>
   );
 }
 
 function TextStyleBar({
   size,
+  leading,
+  tracking,
+  face,
   color,
   align,
   bold,
   onSmaller,
   onLarger,
   onSize,
+  onLeading,
+  onTracking,
+  onFace,
   onAlign,
   onBold,
   onColor,
   onMouseDownCapture,
 }: {
   size: number | null;
+  leading: number | null;
+  tracking: number | null;
+  face: TextFace | null;
   color: string;
   align: TextAlign | null;
   bold: boolean;
   onSmaller: () => void;
   onLarger: () => void;
   onSize: (size: number) => void;
+  onLeading: (leading: number) => void;
+  onTracking: (tracking: number) => void;
+  onFace: (face: TextFace) => void;
   onAlign: (align: TextAlign) => void;
   onBold: () => void;
   onColor: (color: string) => void;
@@ -3456,8 +4064,25 @@ function TextStyleBar({
     { id: "right", label: "Align right" },
   ];
   return (
-    <div className="absolute top-3 left-1/2 z-40 flex -translate-x-1/2 items-center gap-1 rounded-lg border border-[#d0d7de] bg-white p-1 shadow-sm" onMouseDownCapture={onMouseDownCapture}>
+    <div className="flex min-h-11 flex-wrap items-center gap-1 px-2 py-1" onMouseDownCapture={onMouseDownCapture}>
       <SizeField value={size} unit="px" label="Text size" onSmaller={onSmaller} onLarger={onLarger} onValue={onSize} />
+      <SizeField value={leading} unit="×" label="Line spacing" decrease="Smaller line spacing" increase="Larger line spacing" onSmaller={() => onLeading((leading ?? 1.25) - 0.1)} onLarger={() => onLeading((leading ?? 1.25) + 0.1)} onValue={onLeading} />
+      <SizeField value={tracking} unit="px" label="Letter spacing" decrease="Tighter letters" increase="Looser letters" onSmaller={() => onTracking((tracking ?? 0) - 1)} onLarger={() => onTracking((tracking ?? 0) + 1)} onValue={onTracking} />
+      <label className="flex items-center gap-1 rounded-md border border-[#e6e9ee] bg-[#f7f8fa] pr-1 pl-2">
+        <span className="text-[11px] font-medium text-[#3c4043]">Font</span>
+        <select
+          aria-label="Font"
+          value={face ?? ""}
+          className="h-7 bg-transparent pr-1 text-[12px] font-medium outline-none"
+          style={{ fontFamily: textFamily(face ?? "sans") }}
+          onChange={(event) => onFace(event.target.value as TextFace)}
+        >
+          {face == null ? <option value="">—</option> : null}
+          <option value="sans">Sans</option>
+          <option value="serif">Serif</option>
+          <option value="mono">Mono</option>
+        </select>
+      </label>
       <span className="mx-1 h-5 w-px bg-[#d0d7de]" />
       {aligns.map((item) => (
         <Tip key={item.id} label={item.label}>
@@ -3478,18 +4103,8 @@ function TextStyleBar({
         </button>
       </Tip>
       <span className="mx-1 h-5 w-px bg-[#d0d7de]" />
-      {LINE_COLORS.map((item) => (
-        <Tip key={item.id} label={item.label}>
-          <button
-            type="button"
-            aria-label={item.label}
-            aria-pressed={color === item.color}
-            className={cn("size-5 rounded-full border", color === item.color ? "border-[#1b4f9c] ring-2 ring-[#1b4f9c]" : "border-[#d0d7de]")}
-            style={{ background: item.color }}
-            onClick={() => onColor(item.color)}
-          />
-        </Tip>
-      ))}
+      <span className="text-[11px] font-medium text-[#3c4043]">Color</span>
+      <ColorSwatches colors={LINE_COLORS} value={color} onColor={onColor} />
     </div>
   );
 }
@@ -3532,30 +4147,35 @@ function SymbolStyleBar({
   size,
   flipped,
   locked,
+  color,
   onSmaller,
   onLarger,
   onSize,
   onFlip,
   onRotate,
+  onColor,
   onLock,
 }: {
   size: number | null;
   flipped: boolean;
   locked: boolean | null;
+  color: string;
   onSmaller: () => void;
   onLarger: () => void;
   onSize: (size: number) => void;
   onFlip: () => void;
   onRotate: () => void;
+  onColor: (color: string) => void;
   onLock: () => void;
 }) {
   return (
-    <div className="absolute top-3 left-1/2 z-40 flex -translate-x-1/2 items-center gap-1 rounded-lg border border-[#d0d7de] bg-white p-1 shadow-sm">
+    <div className="flex min-h-11 flex-wrap items-center gap-1 px-2 py-1">
       <SizeField value={size} unit="%" label="Symbol size" onSmaller={onSmaller} onLarger={onLarger} onValue={onSize} />
       <span className="mx-1 h-5 w-px bg-[#d0d7de]" />
       <Tip label="Flip horizontal">
         <button type="button" aria-label="Flip horizontal" aria-pressed={flipped} className={cn("flex size-7 items-center justify-center rounded-md", flipped ? "bg-[#e8f0fe]" : "hover:bg-[#e8eaed]")} onClick={onFlip}>
-          <FlipHorizontal2 className="size-3.5" />
+          {/* Left–right flip. Lucide names this picture by its vertical mirror line. */}
+          <FlipVertical2 className="size-3.5" />
         </button>
       </Tip>
       <Tip label="Rotate">
@@ -3563,6 +4183,9 @@ function SymbolStyleBar({
           <RotateCw className="size-3.5" />
         </button>
       </Tip>
+      <span className="mx-1 h-5 w-px bg-[#d0d7de]" />
+      <span className="text-[11px] font-medium text-[#3c4043]">Color</span>
+      <ColorSwatches colors={LINE_COLORS} value={color} onColor={onColor} />
       {locked === null ? null : (
         <>
           <span className="mx-1 h-5 w-px bg-[#d0d7de]" />
@@ -3612,7 +4235,7 @@ function LineStyleBar({
     { id: "both", label: "Arrows both ways" },
   ];
   return (
-    <div className="absolute top-3 left-1/2 z-40 flex -translate-x-1/2 items-center gap-1 rounded-lg border border-[#d0d7de] bg-white p-1 shadow-sm">
+    <div className="flex min-h-11 flex-wrap items-center gap-1 px-2 py-1">
       {arrows.map((item) => (
         <Tip key={item.id} label={item.label}>
           <button
@@ -3643,57 +4266,98 @@ function LineStyleBar({
         </Tip>
       ))}
       <span className="mx-1 h-5 w-px bg-[#d0d7de]" />
-      {LINE_COLORS.map((item) => (
-        <Tip key={item.id} label={item.label}>
-          <button
-            type="button"
-            aria-label={item.label}
-            aria-pressed={color.toLowerCase() === item.color}
-            className={cn("size-5 rounded-full border", color.toLowerCase() === item.color ? "border-[#1b4f9c] ring-2 ring-[#1b4f9c]" : "border-[#d0d7de]")}
-            style={{ background: item.color }}
-            onClick={() => onColor(item.color)}
-          />
-        </Tip>
-      ))}
+      <span className="text-[11px] font-medium text-[#3c4043]">Color</span>
+      <ColorSwatches colors={LINE_COLORS} value={color.toLowerCase()} onColor={onColor} />
     </div>
   );
 }
 
-function EdgePorts({ box, zoom, armed, onConnect }: { box: Box; zoom: number; armed: boolean; onConnect: () => void }) {
-  const [hot, setHot] = useState<"n" | "e" | "s" | "w" | null>(null);
-  const gap = uiPx(zoom, 14);
-  const hit = uiPx(zoom, 18);
-  const dot = uiPx(zoom, armed ? 12 : 10);
-  const border = uiPx(zoom, 2);
+function PortArrow({ side, chosen, size }: { side: "n" | "e" | "s" | "w"; chosen: boolean; size: number }) {
+  const turn = side === "e" ? 0 : side === "s" ? 90 : side === "w" ? 180 : -90;
+  return (
+    <svg width={size} height={size} viewBox="0 0 16 16" aria-hidden="true" className="pointer-events-none absolute top-1/2 left-1/2" style={{ transform: `translate(-50%, -50%) rotate(${turn}deg)` }}>
+      <path d="M2.4 8 H8" fill="none" stroke="#1b4f9c" strokeWidth={chosen ? 2.2 : 1.6} strokeLinecap="round" />
+      <path d="M6.6 4.2 L12.6 8 L6.6 11.8 Z" fill={chosen ? "#1b4f9c" : "#fff"} stroke="#1b4f9c" strokeWidth="1.3" strokeLinejoin="round" />
+    </svg>
+  );
+}
+
+function EdgePorts({
+  id,
+  box,
+  zoom,
+  armed,
+  revealed,
+  reach = false,
+  chosen,
+  hint = "Draw a line",
+  onConnect,
+  onHover,
+}: {
+  id: string;
+  box: Box;
+  zoom: number;
+  armed: boolean;
+  revealed?: boolean;
+  reach?: boolean;
+  chosen?: Side | null;
+  hint?: string;
+  onConnect: (side: Side, event: ReactPointerEvent<HTMLDivElement>) => void;
+  onHover?: (over: boolean) => void;
+}) {
+  const gap = uiPx(zoom, 18);
+  const hit = uiPx(zoom, 32);
+  const band = uiPx(zoom, 28);
+  const arrow = uiPx(zoom, 16);
   const sides = {
     n: { left: box.x + box.width / 2, top: box.y - gap },
     s: { left: box.x + box.width / 2, top: box.y + box.height + gap },
     e: { left: box.x + box.width + gap, top: box.y + box.height / 2 },
     w: { left: box.x - gap, top: box.y + box.height / 2 },
   } as const;
+  const span = {
+    n: { left: box.x, top: box.y - band, width: box.width, height: band + uiPx(zoom, 16) },
+    s: { left: box.x, top: box.y + box.height - uiPx(zoom, 16), width: box.width, height: band + uiPx(zoom, 16) },
+    e: { left: box.x + box.width - uiPx(zoom, 16), top: box.y, width: band + uiPx(zoom, 16), height: box.height },
+    w: { left: box.x - band, top: box.y, width: band + uiPx(zoom, 16), height: box.height },
+  } as const;
   return (
     <>
       {(Object.keys(sides) as (keyof typeof sides)[]).map((side) => {
         const point = sides[side];
+        const area = reach ? span[side] : { left: point.left - hit / 2, top: point.top - hit / 2, width: hit, height: hit };
         return (
-          <Tip key={side} label="Draw a line">
+          <Tip key={side} label={hint}>
           <div
-            aria-label={`Connect ${side}`}
+            role="button"
+            aria-label={`${hint} ${side}`}
+            data-ports={id}
             className="absolute z-30 cursor-crosshair"
-            style={{ left: point.left - hit / 2, top: point.top - hit / 2, width: hit, height: hit }}
-            onPointerEnter={() => setHot(side)}
-            onPointerLeave={() => setHot((current) => (current === side ? null : current))}
+            style={area}
+            onPointerEnter={() => onHover?.(true)}
+            onPointerLeave={(event) => {
+              const next = event.relatedTarget instanceof Element ? event.relatedTarget : null;
+              if (next?.closest(`[data-piece="${id}"], [data-ports="${id}"]`)) return;
+              onHover?.(false);
+            }}
             onPointerDown={(event) => {
               event.stopPropagation();
               event.preventDefault();
-              onConnect();
+              onConnect(side, event);
             }}
           >
-            {armed || hot === side ? (
+            {armed || revealed || chosen === side ? (
               <span
-                className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 rounded-full border border-[#1b4f9c] bg-white"
-                style={{ width: dot, height: dot, borderWidth: border }}
-              />
+                className="pointer-events-none absolute"
+                style={{
+                  left: (reach ? point.left - area.left : area.width / 2) - arrow / 2,
+                  top: (reach ? point.top - area.top : area.height / 2) - arrow / 2,
+                  width: arrow,
+                  height: arrow,
+                }}
+              >
+                <PortArrow side={side} chosen={chosen === side} size={arrow} />
+              </span>
             ) : null}
           </div>
           </Tip>
@@ -3837,7 +4501,7 @@ function TextEditor({
 }: {
   runs: TextRun[];
   revision: number;
-  style: { color: string; textAlign: TextAlign; fontWeight: number; fontSize: number; lineHeight: number; fontFamily: string; whiteSpace: "pre" };
+  style: { color: string; textAlign: TextAlign; fontWeight: number; fontSize: number; lineHeight: number; letterSpacing?: string; fontFamily: string; whiteSpace: "pre" };
   onChange: (runs: TextRun[]) => void;
   onFocus: () => void;
   onBlur: () => void;
@@ -3909,18 +4573,38 @@ function TextEditor({
   );
 }
 
+function lineEnds(width: number, height: number, flip?: boolean, weight?: number) {
+  const strokeWidth = weight ?? 1;
+  const horizontal = height <= strokeWidth + 1 && width >= height;
+  const vertical = width <= strokeWidth + 1 && height > width;
+  return {
+    x1: vertical ? width / 2 : flip ? width : 0,
+    y1: horizontal ? height / 2 : flip ? height : 0,
+    x2: vertical ? width / 2 : flip ? 0 : width,
+    y2: horizontal ? height / 2 : flip ? 0 : height,
+    strokeWidth,
+  };
+}
+
 function BasicShape({
   shape,
   width,
   height,
+  flip,
   name,
   color,
   align,
   bold,
   font,
+  leading,
+  tracking,
+  face,
   fill,
   border,
   weight,
+  radius,
+  dash,
+  arrow,
   runs,
   revision,
   editing,
@@ -3928,17 +4612,24 @@ function BasicShape({
   onFocus,
   onBlur,
 }: {
-  shape: "text" | "rectangle" | "ellipse";
+  shape: "text" | "rectangle" | "ellipse" | "line";
   width: number;
   height: number;
+  flip?: boolean;
   name: string;
   color?: string;
   align?: TextAlign;
   bold?: boolean;
   font?: number;
+  leading?: number;
+  tracking?: number;
+  face?: TextFace;
   fill?: string;
   border?: string;
   weight?: number;
+  radius?: number;
+  dash?: string;
+  arrow?: ArrowEnds;
   runs?: TextRun[];
   revision: number;
   editing: boolean;
@@ -3949,10 +4640,10 @@ function BasicShape({
   if (shape === "text") {
     const fontSize = clampFont(font ?? 14);
     const base = { color: color ?? "#202124", fontWeight: bold ? 700 : 400, fontSize };
-    const style = { color: base.color, textAlign: align ?? "center", fontWeight: base.fontWeight, fontSize, lineHeight: 1.25, fontFamily: "inherit", whiteSpace: "pre" } as const;
+    const style = { color: base.color, textAlign: align ?? "center", fontWeight: base.fontWeight, fontSize, lineHeight: leading ?? 1.25, letterSpacing: tracking ? `${tracking}px` : undefined, fontFamily: textFamily(face), whiteSpace: "pre" } as const;
     const letters = textRuns({ name, bold, color, font, runs });
     return (
-      <div className="h-full w-full overflow-visible" style={{ textAlign: style.textAlign, whiteSpace: "pre", lineHeight: 1.25 }}>
+      <div className="h-full w-full overflow-visible" style={{ textAlign: style.textAlign, whiteSpace: "pre", lineHeight: style.lineHeight, letterSpacing: style.letterSpacing, fontFamily: style.fontFamily }}>
         {editing ? (
           <TextEditor runs={letters} revision={revision} style={style} onChange={onChange} onFocus={onFocus} onBlur={onBlur} />
         ) : (
@@ -3967,6 +4658,26 @@ function BasicShape({
       </div>
     );
   }
+  if (shape === "line") {
+    const ends = lineEnds(width, height, flip, weight ?? 1);
+    const ink = (weight ?? 1) <= 0 ? "none" : (border ?? "#202124");
+    const head = arrow === "end" || arrow === "both";
+    const tail = arrow === "start" || arrow === "both";
+    return (
+      <svg width={width} height={height} className="overflow-visible" aria-hidden="true">
+        <defs>
+          <marker id="drawn-arrow-end" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto">
+            <path d="M0,0 L8,4 L0,8 Z" fill={ink} />
+          </marker>
+          <marker id="drawn-arrow-start" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto-start-reverse">
+            <path d="M0,0 L8,4 L0,8 Z" fill={ink} />
+          </marker>
+        </defs>
+        <line {...lineEnds(width, height, flip, Math.max(weight ?? 1, 14))} stroke="transparent" />
+        <line {...ends} stroke={ink} strokeLinecap={dash || arrow ? "butt" : "round"} strokeDasharray={dash || undefined} markerEnd={head ? "url(#drawn-arrow-end)" : undefined} markerStart={tail ? "url(#drawn-arrow-start)" : undefined} />
+      </svg>
+    );
+  }
   const stroke = weight ?? 1;
   const inset = stroke / 2;
   const paint = fill === "none" ? "none" : (fill ?? "#ffffff");
@@ -3976,7 +4687,7 @@ function BasicShape({
       {shape === "ellipse" ? (
         <ellipse cx={width / 2} cy={height / 2} rx={Math.max(0, width / 2 - inset)} ry={Math.max(0, height / 2 - inset)} fill={paint} stroke={line} strokeWidth={stroke} />
       ) : (
-        <rect x={inset} y={inset} width={Math.max(0, width - stroke)} height={Math.max(0, height - stroke)} rx={2} fill={paint} stroke={line} strokeWidth={stroke} />
+        <rect x={inset} y={inset} width={Math.max(0, width - stroke)} height={Math.max(0, height - stroke)} rx={Math.min(Math.max(0, radius ?? 0), Math.max(0, width - stroke) / 2, Math.max(0, height - stroke) / 2)} fill={paint} stroke={line} strokeWidth={stroke} />
       )}
     </svg>
   );
@@ -3986,65 +4697,111 @@ const SHAPE_FILLS = [{ id: "white", label: "White", color: "#ffffff" }, ...LINE_
 const SHAPE_WEIGHTS = [1, 2, 4] as const;
 
 function ShapeStyleBar({
+  line: lineOnly,
   fill,
   border,
   weight,
+  dash = "",
+  arrow = "",
+  round = false,
+  radius = null,
+  oval = false,
   onFill,
   onBorder,
   onWeight,
+  onDash,
+  onArrow,
+  onRadius,
+  onSharper,
+  onRounder,
+  onOval,
 }: {
+  line?: boolean;
   fill: string;
   border: string;
   weight: number | null;
+  dash?: string;
+  arrow?: ArrowEnds | "";
+  round?: boolean;
+  radius?: number | null;
+  oval?: boolean;
   onFill: (fill: string) => void;
   onBorder: (border: string) => void;
   onWeight: (weight: number) => void;
+  onDash?: (dash: string) => void;
+  onArrow?: (arrow: ArrowEnds) => void;
+  onRadius?: (radius: number) => void;
+  onSharper?: () => void;
+  onRounder?: () => void;
+  onOval?: () => void;
 }) {
+  const arrows: { id: ArrowEnds; label: string }[] = [
+    { id: "none", label: "No arrow" },
+    { id: "end", label: "Arrow forward" },
+    { id: "start", label: "Arrow back" },
+    { id: "both", label: "Arrows both ways" },
+  ];
   return (
-    <div className="absolute top-3 left-1/2 z-40 flex -translate-x-1/2 items-center gap-1 rounded-lg border border-[#d0d7de] bg-white p-1 shadow-sm">
-      <span className="px-1 text-[11px] text-[#5f6368]">Fill</span>
-      <Tip label="No fill">
+    <div className="flex min-h-11 flex-wrap items-center gap-1 px-2 py-1">
+      {lineOnly ? (
+        <>
+          {arrows.map((item) => (
+            <Tip key={item.id} label={item.label}>
+              <button
+                type="button"
+                aria-label={item.label}
+                aria-pressed={arrow === item.id}
+                className={cn("flex h-7 w-8 items-center justify-center rounded-md", arrow === item.id ? "bg-[#e8f0fe]" : "hover:bg-[#e8eaed]")}
+                onClick={() => onArrow?.(item.id)}
+              >
+                <ArrowGlyph mode={item.id} color={border || "#202124"} />
+              </button>
+            </Tip>
+          ))}
+          <span className="mx-1 h-5 w-px bg-[#d0d7de]" />
+          {LINE_DASHES.map((item) => (
+            <Tip key={item.id} label={item.label}>
+              <button
+                type="button"
+                aria-label={item.label}
+                aria-pressed={dash === item.dash}
+                className={cn("flex h-7 w-10 items-center justify-center rounded-md", dash === item.dash ? "bg-[#e8f0fe]" : "hover:bg-[#e8eaed]")}
+                onClick={() => onDash?.(item.dash)}
+              >
+                <svg width="28" height="8" aria-hidden="true">
+                  <line x1="1" y1="4" x2="27" y2="4" stroke={border || "#202124"} strokeWidth="1.8" strokeDasharray={item.dash || undefined} />
+                </svg>
+              </button>
+            </Tip>
+          ))}
+          <span className="mx-1 h-5 w-px bg-[#d0d7de]" />
+        </>
+      ) : null}
+      {lineOnly ? null : (
+        <>
+          <span className="px-1 text-[11px] text-[#5f6368]">Fill</span>
+          <Tip label="No fill">
+            <button
+              type="button"
+              aria-label="No fill"
+              aria-pressed={fill === "none"}
+              className={cn("flex size-5 items-center justify-center rounded-full border text-[11px]", fill === "none" ? "border-[#1b4f9c] ring-2 ring-[#1b4f9c]" : "border-[#d0d7de]")}
+              onClick={() => onFill("none")}
+            >
+              ∅
+            </button>
+          </Tip>
+          <ColorSwatches colors={SHAPE_FILLS} value={fill} onColor={onFill} prefix="Fill" />
+          <span className="mx-1 h-5 w-px bg-[#d0d7de]" />
+        </>
+      )}
+      <span className="px-1 text-[11px] text-[#5f6368]">{lineOnly ? "Line" : "Border"}</span>
+      <ColorSwatches colors={LINE_COLORS} value={weight === 0 ? "" : border} onColor={onBorder} prefix={lineOnly ? "Line" : "Border"} hollow />
+      <span className="mx-1 h-5 w-px bg-[#d0d7de]" />
+      <Tip label={lineOnly ? "No line" : "No border"}>
         <button
           type="button"
-          aria-label="No fill"
-          aria-pressed={fill === "none"}
-          className={cn("flex size-5 items-center justify-center rounded-full border text-[11px]", fill === "none" ? "border-[#1b4f9c] ring-2 ring-[#1b4f9c]" : "border-[#d0d7de]")}
-          onClick={() => onFill("none")}
-        >
-          ∅
-        </button>
-      </Tip>
-      {SHAPE_FILLS.map((item) => (
-        <Tip key={item.id} label={item.label}>
-          <button
-            type="button"
-            aria-label={`Fill ${item.label.toLowerCase()}`}
-            aria-pressed={fill === item.color}
-            className={cn("size-5 rounded-full border", fill === item.color ? "border-[#1b4f9c] ring-2 ring-[#1b4f9c]" : "border-[#d0d7de]")}
-            style={{ background: item.color }}
-            onClick={() => onFill(item.color)}
-          />
-        </Tip>
-      ))}
-      <span className="mx-1 h-5 w-px bg-[#d0d7de]" />
-      <span className="px-1 text-[11px] text-[#5f6368]">Border</span>
-      {LINE_COLORS.map((item) => (
-        <Tip key={item.id} label={item.label}>
-          <button
-            type="button"
-            aria-label={`Border ${item.label.toLowerCase()}`}
-            aria-pressed={border === item.color && weight !== 0}
-            className={cn("size-5 rounded-full border-2 bg-white", border === item.color && weight !== 0 ? "ring-2 ring-[#1b4f9c]" : "")}
-            style={{ borderColor: item.color }}
-            onClick={() => onBorder(item.color)}
-          />
-        </Tip>
-      ))}
-      <span className="mx-1 h-5 w-px bg-[#d0d7de]" />
-      <Tip label="No border">
-        <button
-          type="button"
-          aria-label="No border"
+          aria-label={lineOnly ? "No line" : "No border"}
           aria-pressed={weight === 0}
           className={cn("flex h-7 items-center rounded-md px-1.5 text-[12px]", weight === 0 ? "bg-[#e8f0fe]" : "hover:bg-[#e8eaed]")}
           onClick={() => onWeight(0)}
@@ -4053,10 +4810,10 @@ function ShapeStyleBar({
         </button>
       </Tip>
       {SHAPE_WEIGHTS.map((item) => (
-        <Tip key={item} label={`Border ${item}px`}>
+        <Tip key={item} label={`${lineOnly ? "Line" : "Border"} ${item}px`}>
           <button
             type="button"
-            aria-label={`Border ${item}px`}
+            aria-label={`${lineOnly ? "Line" : "Border"} ${item}px`}
             aria-pressed={weight === item}
             className={cn("flex h-7 w-8 items-center justify-center rounded-md", weight === item ? "bg-[#e8f0fe]" : "hover:bg-[#e8eaed]")}
             onClick={() => onWeight(item)}
@@ -4065,6 +4822,32 @@ function ShapeStyleBar({
           </button>
         </Tip>
       ))}
+      {round && !lineOnly ? (
+        <>
+          <span className="mx-1 h-5 w-px bg-[#d0d7de]" />
+          <SizeField
+            label="Corners"
+            unit="px"
+            decrease="Sharper corners"
+            increase="Rounder corners"
+            value={radius}
+            onSmaller={() => onSharper?.()}
+            onLarger={() => onRounder?.()}
+            onValue={(value) => onRadius?.(value)}
+          />
+          <Tip label="Oval ends">
+            <button
+              type="button"
+              aria-label="Oval ends"
+              aria-pressed={oval}
+              className={cn("flex h-7 items-center rounded-md px-2 text-[12px]", oval ? "bg-[#e8f0fe]" : "hover:bg-[#e8eaed]")}
+              onClick={() => onOval?.()}
+            >
+              Oval
+            </button>
+          </Tip>
+        </>
+      ) : null}
     </div>
   );
 }
@@ -4088,6 +4871,19 @@ function RailButton({ label, title, active, onClick, children }: { label: string
       </button>
     </Tip>
   );
+}
+
+function turnArrowPoints(head: { x: number; y: number; angle: number }, length = 11, width = 8, stroke = 1.7, overlap = 0) {
+  const ux = Math.cos(head.angle);
+  const uy = Math.sin(head.angle);
+  const px = -uy;
+  const py = ux;
+  const along = -(stroke / 2) - overlap;
+  const ox = head.x + ux * along;
+  const oy = head.y + uy * along;
+  const tipX = ox + ux * length;
+  const tipY = oy + uy * length;
+  return `${tipX},${tipY} ${ox + px * (width / 2)},${oy + py * (width / 2)} ${ox - px * (width / 2)},${oy - py * (width / 2)}`;
 }
 
 function ArrowGlyph({ mode, color }: { mode: ArrowEnds; color: string }) {
@@ -4135,7 +4931,7 @@ function iconSeat(saved: { x: number; y: number; width: number; height: number; 
 }
 
 function iconsOnLines(doc: MifaDocument, edges: SheetEdge[], nodeBox: (id: string) => SheetNode | null, lanes: Map<string, number>, page: SheetBox) {
-  const icons: { id: string; edgeId: string; art: SymbolArt; x: number; y: number; width: number; height: number; flip?: boolean; turn?: QuarterTurn }[] = [];
+  const icons: { id: string; edgeId: string; art: SymbolArt; x: number; y: number; width: number; height: number; flip?: boolean; turn?: QuarterTurn; color?: string }[] = [];
   for (const edge of edges) {
     const parts = edge.label
       .split(" · ")
@@ -4150,8 +4946,8 @@ function iconsOnLines(doc: MifaDocument, edges: SheetEdge[], nodeBox: (id: strin
       const art = transportArtwork(part)!;
       const key = `${edge.id}::${part}`;
       const saved = doc.icons?.[key];
-      const seat = iconSeat(saved, seatLineIcon(route.points, artBox(art), index, parts.length));
-      icons.push({ id: `icon:${key}`, edgeId: edge.id, art, x: seat.x, y: seat.y, width: seat.width, height: seat.height, ...(saved?.flip ? { flip: true } : {}), ...(saved?.turn ? { turn: saved.turn } : {}) });
+      const seat = iconSeat(saved, seatLineIcon(route.points, iconArtBox(art), index, parts.length));
+      icons.push({ id: `icon:${key}`, edgeId: edge.id, art, x: seat.x, y: seat.y, width: seat.width, height: seat.height, ...(saved?.flip ? { flip: true } : {}), ...(saved?.turn ? { turn: saved.turn } : {}), ...(saved?.color ? { color: saved.color } : {}) });
     });
   }
   return icons;
@@ -4262,6 +5058,338 @@ function Field({ label, value, onChange, width = "w-28" }: { label: string; valu
         className="h-7 w-full rounded-md border border-[#d0d7de] bg-white px-1.5 text-sm font-normal tracking-normal text-[#202124] normal-case"
       />
     </label>
+  );
+}
+
+const FLOW_BANDS = FLOW_GROUPS.map((group, index, groups) => {
+  const start = groups.slice(0, index).reduce((sum, item) => sum + item.count, 0);
+  return { name: group.name, columns: FLOW_COLUMNS.slice(start, start + group.count) };
+});
+
+function lanePieces(flow: Flow, column: (typeof FLOW_COLUMNS)[number], nodes: SheetNode[], edges: SheetEdge[]) {
+  const target = bindTarget(column.key);
+  if (!target) return [];
+  if (target.role === "symbol") {
+    return nodes
+      .filter((node) => node.kind === target.kind && node.flowIds.includes(flow.id))
+      .map((node) => ({ id: node.id, name: node.label || column.short, role: "node" as const }));
+  }
+  return edges
+    .filter((edge) => {
+      if (edge.kind !== target.kind || !edge.flowIds.includes(flow.id)) return false;
+      const from = nodes.find((node) => node.id === edge.from);
+      const to = nodes.find((node) => node.id === edge.to);
+      return Boolean(from && to && fieldForConnection(from.kind, to.kind, edge.kind) === column.key);
+    })
+    .map((edge) => ({ id: edge.id, name: edge.label || column.short, role: "edge" as const }));
+}
+
+const PLAIN_LAYER_NAMES = new Set(["Supplier", "Symbol", "Layer", "Text", "Line", "Circle", "Rectangle"]);
+
+function clusterBands(ids: string[], byId: Map<string, { id: string; x: number; y: number; width: number; height: number }>) {
+  const boxes = ids.map((id) => byId.get(id)).filter((box): box is { id: string; x: number; y: number; width: number; height: number } => box !== undefined && !box.id.startsWith("icon:"));
+  const sorted = [...boxes].sort((a, b) => a.y - b.y || a.x - b.x);
+  const bands: (typeof boxes)[] = [];
+  for (const box of sorted) {
+    const slice = { top: box.y, bottom: box.y + Math.min(box.height, 96) };
+    const band = bands.find((members) =>
+      members.some((other) => {
+        const otherSlice = { top: other.y, bottom: other.y + Math.min(other.height, 96) };
+        return Math.max(slice.top, otherSlice.top) - Math.min(slice.bottom, otherSlice.bottom) < 40;
+      }),
+    );
+    if (band) band.push(box);
+    else bands.push([box]);
+  }
+  return bands
+    .sort((a, b) => Math.min(...a.map((box) => box.y)) - Math.min(...b.map((box) => box.y)))
+    .map((band) => [...band].sort((a, b) => a.x - b.x).map((box) => box.id));
+}
+
+function bandHeading(ids: string[], byId: Map<string, { x: number }>, nameOf: (id: string) => string, skip: string) {
+  const texts = ids
+    .map((id) => ({ name: nameOf(id).trim(), x: byId.get(id)?.x ?? 0 }))
+    .filter((item) => item.name.length >= 3 && item.name.length <= 42 && item.name === item.name.toUpperCase() && !item.name.includes("=") && item.name !== skip && !PLAIN_LAYER_NAMES.has(item.name))
+    .sort((a, b) => a.x - b.x);
+  if (texts[0]) return texts[0].name;
+  for (const id of ids) {
+    const name = nameOf(id);
+    if (name && name !== skip && !PLAIN_LAYER_NAMES.has(name) && !name.includes("=") && name.length >= 4) return name;
+  }
+  return "Flow";
+}
+
+function FlowLanes({
+  flows,
+  nodes,
+  edges,
+  marks,
+  icons,
+  boxes,
+  fixed,
+  hidden,
+  folded,
+  selectedNodeId,
+  selectedEdgeId,
+  selectedFlowId,
+  group,
+  binding,
+  onToggleFold,
+  onToggleHidden,
+  onLock,
+  onFlow,
+  onPiece,
+  onPatch,
+  onDelete,
+  onBind,
+}: {
+  flows: Flow[];
+  nodes: SheetNode[];
+  edges: SheetEdge[];
+  marks: Mark[];
+  icons: { id: string; edgeId: string; name: string }[];
+  boxes: { id: string; x: number; y: number; width: number; height: number }[];
+  fixed?: Record<string, true>;
+  hidden: Record<string, true>;
+  folded: Record<string, boolean>;
+  selectedNodeId: string | null;
+  selectedEdgeId: string | null;
+  selectedFlowId: string | null;
+  group: string[];
+  binding: { flowId: string; column: keyof Flow } | null;
+  onToggleFold: (id: string) => void;
+  onToggleHidden: (ids: string[]) => void;
+  onLock: (id: string) => void;
+  onFlow: (id: string) => void;
+  onPiece: (id: string, flowId: string | null, role: "node" | "edge") => void;
+  onPatch: (id: string, key: keyof Flow, value: string | boolean) => void;
+  onDelete: (id: string) => void;
+  onBind: (flowId: string, column: keyof Flow) => void;
+}) {
+  const [openFields, setOpenFields] = useState<string | null>(null);
+  const byId = new Map(boxes.map((box) => [box.id, box]));
+  const parents = containerOf(boxes);
+  const children = new Map<string, string[]>();
+  for (const [id, host] of parents) {
+    if (id.startsWith("icon:")) continue;
+    const list = children.get(host) ?? [];
+    list.push(id);
+    children.set(host, list);
+  }
+  const nameOf = (id: string) => pieceName(id, nodes, marks, icons);
+  function pieceLabel(id: string, skip: string) {
+    const own = bandHeading([id], byId, nameOf, skip);
+    if (own !== "Flow") return own;
+    const nested = bandHeading(children.get(id) ?? [], byId, nameOf, skip);
+    if (nested !== "Flow") return nested;
+    const name = nameOf(id);
+    if (name && name !== skip && !PLAIN_LAYER_NAMES.has(name) && !name.includes("=") && name.length >= 4) return name;
+    return "";
+  }
+  function titleFor(ids: string[], skip: string) {
+    const labels: string[] = [];
+    for (const id of ids) {
+      const label = pieceLabel(id, skip);
+      if (label && label !== skip && !labels.includes(label)) labels.push(label);
+    }
+    const upper = labels.filter((label) => label === label.toUpperCase());
+    const chosen = (upper.length ? upper : labels).slice(0, ids.length > 4 ? 1 : 2);
+    if (chosen.length) return chosen.join(" · ");
+    return ids.length === 1 ? nameOf(ids[0]) : "Flow";
+  }
+  function layerChip(id: string) {
+    const name = pieceLabel(id, "") || nameOf(id);
+    const nested = (children.get(id)?.length ?? 0) > 0;
+    const open = nested && Boolean(folded[id]);
+    const off = Boolean(hidden[id]);
+    const locked = Boolean(fixed?.[id]);
+    const selected = selectedNodeId === id || group.includes(id);
+    const flowId = nodes.find((node) => node.id === id)?.flowIds[0] ?? null;
+    return (
+      <div key={id} className={cn("flex max-w-48 shrink-0 items-center rounded border", selected ? "border-[#1b4f9c] bg-[#e8f0fe]" : "border-[#e6e9ed] bg-white", off && "opacity-45")}>
+        <button type="button" aria-label={off ? `Show ${name}` : `Hide ${name}`} aria-pressed={off} className="flex size-6 shrink-0 items-center justify-center text-[#5f6368]" onClick={() => onToggleHidden([id])}>
+          {off ? <EyeOff className="size-3.5" /> : <Eye className="size-3.5" />}
+        </button>
+        {nested ? (
+          <button type="button" aria-label={open ? `Collapse ${name}` : `Expand ${name}`} className="flex size-5 shrink-0 items-center justify-center text-[#5f6368]" onClick={() => onToggleFold(id)}>
+            {open ? <ChevronDown className="size-3" /> : <ChevronRight className="size-3" />}
+          </button>
+        ) : null}
+        <button type="button" aria-pressed={selected} className="min-w-0 flex-1 truncate px-1 py-1 text-left text-[11px]" onClick={() => onPiece(id, flowId, "node")}>
+          {name}
+        </button>
+        <button type="button" aria-label={locked ? `Unlock ${name}` : `Lock ${name}`} aria-pressed={locked} className={cn("flex size-6 shrink-0 items-center justify-center rounded", locked ? "text-[#1b4f9c]" : "text-[#9aa0a6]")} onClick={() => onLock(id)}>
+          {locked ? <Lock className="size-3" /> : <LockOpen className="size-3" />}
+        </button>
+      </div>
+    );
+  }
+  function lineChip(id: string) {
+    const edge = edges.find((item) => item.id === id);
+    const name = edge?.label || (edge?.kind === "empty" ? "Empty return" : edge?.kind === "information" ? "Information" : "Line");
+    const off = Boolean(hidden[id]);
+    const selected = selectedEdgeId === id;
+    return (
+      <div key={id} className={cn("flex max-w-36 shrink-0 flex-col gap-0.5", off && "opacity-45")}>
+        <div className={cn("flex items-center rounded border", selected ? "border-[#1b4f9c] bg-[#1b4f9c] text-white" : "border-[#f6d2ce] bg-[#fce8e6] text-[#a50e0e]")}>
+          <button type="button" aria-label={off ? `Show ${name}` : `Hide ${name}`} aria-pressed={off} className="flex size-6 shrink-0 items-center justify-center" onClick={() => onToggleHidden([id])}>
+            {off ? <EyeOff className="size-3.5" /> : <Eye className="size-3.5" />}
+          </button>
+          <button type="button" aria-pressed={selected} className="min-w-0 flex-1 truncate px-1 py-1 text-left text-[11px]" onClick={() => onPiece(id, edge?.flowIds[0] ?? null, "edge")}>
+            {name}
+          </button>
+        </div>
+        {icons
+          .filter((icon) => icon.edgeId === id)
+          .map((icon) => (
+            <button key={icon.id} type="button" aria-pressed={selectedNodeId === icon.id} className={cn("truncate rounded px-1.5 py-0.5 text-left text-[10px]", selectedNodeId === icon.id ? "bg-[#1b4f9c] text-white" : "bg-[#f7f8fa] text-[#3c4043]")} onClick={() => onPiece(icon.id, edge?.flowIds[0] ?? null, "node")}>
+              {icon.name}
+            </button>
+          ))}
+      </div>
+    );
+  }
+  function bandView(ids: string[], depth: number, skip: string): ReactNode {
+    if (!ids.length) return null;
+    const title = titleFor(ids, skip);
+    const members = new Set(ids);
+    const sequence = [
+      ...ids.map((id) => ({ kind: "node" as const, id, x: byId.get(id)?.x ?? 0 })),
+      ...edges
+        .filter((edge) => members.has(edge.from) && members.has(edge.to))
+        .map((edge) => ({ kind: "edge" as const, id: edge.id, x: ((byId.get(edge.from)?.x ?? 0) + (byId.get(edge.to)?.x ?? 0)) / 2 })),
+    ].sort((a, b) => a.x - b.x);
+    const off = ids.every((id) => hidden[id]);
+    const hosts = ids.filter((id) => folded[id] && (children.get(id)?.length ?? 0) > 0);
+    return (
+      <div key={ids.join(":")} className="border-b border-[#e6e9ed]" style={{ marginLeft: depth ? 14 : 0 }}>
+        <div className="flex items-center gap-1 px-2 pt-1.5">
+          <button type="button" aria-label={off ? `Show ${title}` : `Hide ${title}`} aria-pressed={off} className="flex size-6 items-center justify-center rounded text-[#5f6368]" onClick={() => onToggleHidden(ids)}>
+            {off ? <EyeOff className="size-3.5" /> : <Eye className="size-3.5" />}
+          </button>
+          <span className="truncate text-[12px] font-medium text-[#202124]">{title}</span>
+        </div>
+        <div className="flex items-start gap-1 overflow-x-auto px-2 py-1">
+          {sequence.map((piece) => (piece.kind === "edge" ? lineChip(piece.id) : layerChip(piece.id)))}
+        </div>
+        {hosts.map((id) => (
+          <div key={id} className="mb-1 border-l border-[#d0d7de]">
+            {clusterBands(children.get(id) ?? [], byId).map((band) => bandView(band, depth + 1, pieceLabel(id, "") || title))}
+          </div>
+        ))}
+      </div>
+    );
+  }
+  const topIds = boxes.map((box) => box.id).filter((id) => !id.startsWith("icon:") && !parents.has(id));
+  const drawing = clusterBands(topIds, byId);
+  return (
+    <div className="flex min-w-0 flex-col">
+      {flows.map((flow) => {
+        const title = flowTitle(flow);
+        const off = Boolean(hidden[flow.id]);
+        const fields = openFields === flow.id || binding?.flowId === flow.id;
+        const shown = new Set(FLOW_BANDS.flatMap((band) => band.columns.flatMap((column) => lanePieces(flow, column, nodes, edges).map((piece) => piece.id))));
+        const extra = nodes.filter((node) => node.flowIds.includes(flow.id) && !shown.has(node.id));
+        return (
+          <div key={flow.id} className={cn("border-b border-[#e6e9ed]", selectedFlowId === flow.id && "bg-[#f4f8fe]")}>
+            <div className="flex flex-wrap items-center gap-2 px-2 py-1.5">
+              <button type="button" aria-label={off ? `Show ${title}` : `Hide ${title}`} aria-pressed={off} className="flex size-6 items-center justify-center rounded text-[#5f6368]" onClick={() => onToggleHidden([flow.id])}>
+                {off ? <EyeOff className="size-3.5" /> : <Eye className="size-3.5" />}
+              </button>
+              <button type="button" className="text-left text-[12px] font-medium text-[#202124]" onClick={() => onFlow(flow.id)}>
+                {title}
+              </button>
+              <input aria-label="supplier" value={flow.supplier} onChange={(event) => onPatch(flow.id, "supplier", event.target.value)} placeholder="Supplier" className="h-7 w-36 rounded border border-[#e6e9ed] px-1.5 text-[12px] outline-none" />
+              <button type="button" aria-expanded={fields} className={cn("h-7 rounded px-2 text-[12px]", fields ? "bg-[#e8f0fe] font-medium text-[#1b4f9c]" : "text-[#3c4043] hover:bg-[#e8eaed]")} onClick={() => setOpenFields(fields && binding?.flowId !== flow.id ? null : flow.id)}>
+                Fields
+              </button>
+              <button type="button" aria-label="Delete flow" className="text-[11px] text-[#c5221f]" onClick={() => onDelete(flow.id)}>
+                Delete
+              </button>
+            </div>
+            {fields ? (
+            <div className="flex min-w-max border-t border-[#e6e9ed]">
+            {FLOW_BANDS.map((band) => (
+              <section key={band.name} className="flex shrink-0 flex-col border-r border-[#e6e9ed] px-1 py-1">
+                <p className="px-1 text-[10px] font-semibold tracking-wide text-[#5f6368] uppercase">{band.name}</p>
+                <div className="flex">
+                  {band.columns.map((column) => {
+                    const pieces = lanePieces(flow, column, nodes, edges);
+                    const bound = binding?.flowId === flow.id && binding.column === column.key;
+                    return (
+                      <div key={column.key} className={cn("flex w-36 flex-col gap-1 px-1 py-1", bound && "rounded bg-[#d2e3fc]")}>
+                        <div className="flex items-center justify-between gap-1">
+                          <span className="truncate text-[10px] font-medium text-[#3c4043]" title={column.header}>
+                            {column.short}
+                          </span>
+                          {bindTarget(column.key) ? (
+                            <button type="button" aria-label={`Bind ${column.header}`} aria-pressed={bound} className={cn("flex size-5 items-center justify-center rounded text-[#1b4f9c]", bound ? "bg-[#1b4f9c] text-white" : "hover:bg-[#e8f0fe]")} onClick={() => onBind(flow.id, column.key)}>
+                              <Link2 className="size-3" />
+                            </button>
+                          ) : null}
+                        </div>
+                        <FlowCell flow={flow} column={column.key} onChange={(value) => onPatch(flow.id, column.key, value)} />
+                        {pieces.map((piece) => (
+                          <div key={piece.id} className="flex flex-col gap-0.5">
+                            <button
+                              type="button"
+                              aria-pressed={piece.role === "edge" ? selectedEdgeId === piece.id : selectedNodeId === piece.id || group.includes(piece.id)}
+                              className={cn(
+                                "truncate rounded px-1.5 py-0.5 text-left text-[11px]",
+                                (piece.role === "edge" ? selectedEdgeId === piece.id : selectedNodeId === piece.id || group.includes(piece.id))
+                                  ? "bg-[#1b4f9c] text-white"
+                                  : piece.role === "edge"
+                                    ? "bg-[#fce8e6] text-[#a50e0e] hover:bg-[#f6d2ce]"
+                                    : "bg-[#e8f0fe] text-[#174ea6] hover:bg-[#d2e3fc]",
+                              )}
+                              onClick={() => onPiece(piece.id, flow.id, piece.role)}
+                            >
+                              {piece.name}
+                            </button>
+                            {piece.role === "edge"
+                              ? icons
+                                  .filter((icon) => icon.edgeId === piece.id)
+                                  .map((icon) => (
+                                    <button
+                                      key={icon.id}
+                                      type="button"
+                                      aria-pressed={selectedNodeId === icon.id}
+                                      className={cn("truncate rounded px-1.5 py-0.5 text-left text-[10px]", selectedNodeId === icon.id ? "bg-[#1b4f9c] text-white" : "bg-[#f7f8fa] text-[#3c4043] hover:bg-[#e8eaed]")}
+                                      onClick={() => onPiece(icon.id, flow.id, "node")}
+                                    >
+                                      {icon.name}
+                                    </button>
+                                  ))
+                              : null}
+                          </div>
+                        ))}
+                      </div>
+                    );
+                  })}
+                </div>
+              </section>
+            ))}
+            {extra.length ? (
+              <section className="flex w-40 shrink-0 flex-col gap-1 px-2 py-2">
+                <p className="text-[10px] font-semibold tracking-wide text-[#5f6368] uppercase">Also</p>
+                {extra.map((node) => (
+                  <button key={node.id} type="button" aria-pressed={selectedNodeId === node.id} className={cn("truncate rounded px-1.5 py-0.5 text-left text-[11px]", selectedNodeId === node.id ? "bg-[#1b4f9c] text-white" : "bg-[#e8f0fe] text-[#174ea6]")} onClick={() => onPiece(node.id, flow.id, "node")}>
+                    {node.label || "Symbol"}
+                  </button>
+                ))}
+              </section>
+            ) : null}
+            </div>
+            ) : null}
+          </div>
+        );
+      })}
+      <div className="px-3 pt-2 pb-1">
+        <p className="text-[10px] font-semibold tracking-wide text-[#5f6368] uppercase">On the drawing</p>
+        <p className="text-[12px] text-[#5f6368]">Each row is a flow across the sheet, left to right. Open a building to see the flows inside it. The eye shows or hides that flow or layer.</p>
+      </div>
+      {drawing.length ? drawing.map((band) => bandView(band, 0, "")) : <p className="px-3 py-2 text-[12px] text-[#5f6368]">Nothing on the sheet yet.</p>}
+    </div>
   );
 }
 

@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { connectSymbols, linkNodes, omitSymbols, placeSymbol } from "./canvas";
-import { addLineCorner, arrange, arrowOnScreen, arrowSeat, arrowTowardScreen, bendFromCorner, bendFromMove, bindFlowLine, bindFlowSymbol, bindTarget, blankFlow, buildSheet, canonicalizeSequencers, centerPortsOnMove, dragLineCorner, edgeRoute, pinOpenRoutes, emptyDocument, exampleDocument, fieldForConnection, fieldForNode, boxForPercent, clampFont, flowStory, lockToCenter, movePlaced, nestHosts, nextQuarter, paintLayers, orderedIds, containerOf, setLayerLock, symbolPercent, parseMifaDocument, pathForFlows, previewPath, quarterBox, removeLineCorner, placeTextFrame, rangeBold, resizeBox, resizeMembers, resizeSheet, runsText, scaleTextRange, styleTextRange, textFrameSize, textRuns, scaledBox, unionBox, scaledSymbol, seatLineIcon, slideLineEnd, straightenConnection, strokeAround, unlockNodes, type SheetNode } from "./document";
+import { addLineCorner, arrange, arrowOnScreen, arrowSeat, arrowTowardScreen, cornerArrowHeads, bendFromCorner, bendFromMove, bindFlowLine, bindFlowSymbol, bindTarget, blankFlow, buildSheet, canonicalizeSequencers, centerPortsOnMove, dragLineCorner, edgeRoute, routeBetweenSides, routeToward, pinOpenRoutes, emptyDocument, exampleDocument, fieldForConnection, fieldForNode, boxForPercent, clampFont, flowStory, lockToCenter, movePlaced, nestHosts, nextQuarter, paintLayers, orderedIds, containerOf, lineMarkBox, marqueeHits, setLayerLock, symbolPercent, parseMifaDocument, pathForFlows, previewPath, quarterBox, removeLineCorner, placeTextFrame, rangeBold, resizeBox, resizeMembers, resizeSheet, runsText, scaleTextRange, styleTextRange, textFrameSize, textRuns, scaledBox, pasteOrigin, pasteShift, straightMove, unionBox, scaledSymbol, seatLineIcon, slideLineEnd, straightenConnection, strokeAround, unlockNodes, type SheetNode } from "./document";
 import { documentToWorkbook, workbookToDocument } from "./excel";
-import { SYMBOL_ART, transportArtwork } from "./symbol-art";
+import { ART_BY_ID, SYMBOL_ART, artBounds, artBox, forkliftWheel, iconArtBox, transportArtwork } from "./symbol-art";
 import { BATCH_COLORS, carriedCellStroke, productionLineMetrics, SEQUENCE_COLORS } from "./symbol-shape";
 
 describe("MIFA sheet built from the flow register", () => {
@@ -278,7 +278,7 @@ describe("MIFA sheet built from the flow register", () => {
 
   it("keeps a traced symbol drawing with the mark", () => {
     const folders = SYMBOL_ART.reduce<Record<string, number>>((counts, art) => ({ ...counts, [art.folder]: (counts[art.folder] ?? 0) + 1 }), {});
-    expect(folders).toEqual({ Process: 11, Inventories: 26, Material: 36, Information: 12, SPECIFICS: 8, SPECIF_DESIGN: 12 });
+    expect(folders).toEqual({ Process: 11, Inventories: 26, Material: 56, Information: 13, SPECIFICS: 8, SPECIF_DESIGN: 12 });
     expect(SYMBOL_ART.every((art) => art.paths.length > 0 || (art.images?.length ?? 0) > 0)).toBe(true);
     expect(SYMBOL_ART.some((art) => art.folder.includes("/"))).toBe(false);
     const withArt = {
@@ -299,6 +299,29 @@ describe("MIFA sheet built from the flow register", () => {
     expect(workbookToDocument(documentToWorkbook(saved)).icons?.["a>b:material::Truck"]).toEqual({ x: 12, y: 20, width: 80, height: 36 });
   });
 
+  it("keeps the same forklift the same size at 100% with small boxes or a large container", () => {
+    const ids = [
+      "materials-forklift-transfer",
+      "materials-forklift-sb-full",
+      "materials-forklift-sb-empty",
+      "material-big-container-delivered-by-forklift-full",
+      "material-big-container-delivered-by-forklift-empty",
+    ];
+    const wheelPx = (id: string, box: { width: number }) => {
+      const art = ART_BY_ID[id];
+      return (box.width / artBounds(art).width) * (forkliftWheel(art) ?? 0);
+    };
+    const onSheet = ids.map((id) => wheelPx(id, artBox(ART_BY_ID[id])));
+    const onLine = ids.map((id) => wheelPx(id, iconArtBox(ART_BY_ID[id])));
+    for (const value of onSheet) expect(Math.abs(value - onSheet[0])).toBeLessThan(0.2);
+    for (const value of onLine) expect(Math.abs(value - onLine[0])).toBeLessThan(0.05);
+    const plain = artBox(ART_BY_ID["materials-forklift-transfer"]);
+    expect(Math.max(plain.width, plain.height)).toBe(132);
+    const truck = artBox(ART_BY_ID["materials-truck-transfer"]);
+    expect(Math.max(truck.width, truck.height)).toBe(132);
+    expect(artBox(ART_BY_ID["materials-forklift-sb-full"]).width).toBeGreaterThan(plain.width);
+  });
+
   it("seats a transport icon on the straight run and keeps the stroke out of it", () => {
     const points = [
       { x: 0, y: 40 },
@@ -306,7 +329,7 @@ describe("MIFA sheet built from the flow register", () => {
       { x: 220, y: 180 },
       { x: 340, y: 180 },
     ];
-    const seat = seatLineIcon(points, { width: 120, height: 48 }, 0, 1);
+    const seat = seatLineIcon(points, { width: 72, height: 28.8 }, 0, 1);
     expect(seat.y + seat.height).toBeLessThan(40);
     expect(seat.x + seat.width).toBeLessThan(220);
     const elbow = seatLineIcon(
@@ -315,7 +338,7 @@ describe("MIFA sheet built from the flow register", () => {
         { x: 90, y: 40 },
         { x: 90, y: 220 },
       ],
-      { width: 100, height: 40 },
+      { width: 72, height: 28.8 },
       0,
       1,
     );
@@ -477,6 +500,46 @@ describe("MIFA sheet built from the flow register", () => {
     expect(approach.x).toBeCloseTo(tail.x);
   });
 
+  it("stays straight across two symbols when their sides overlap", () => {
+    const from: SheetNode = { id: "mark-a", kind: "it", symbol: "rectangle", label: "", x: 0, y: 40, width: 80, height: 28, flowIds: [] };
+    const to: SheetNode = { id: "mark-b", kind: "it", symbol: "rectangle", label: "", x: 280, y: 24, width: 88, height: 128, flowIds: [] };
+    const route = edgeRoute(from, to);
+    expect(route.corners).toHaveLength(0);
+    expect(route.to.side).toBe("w");
+    expect(route.points[0].y).toBeCloseTo(route.points[route.points.length - 1].y);
+    const placed = edgeRoute(from, to, routeBetweenSides(from, to, "e", "w"));
+    expect(placed.from.side).toBe("e");
+    expect(placed.to.side).toBe("w");
+    expect(placed.corners).toHaveLength(0);
+    expect(placed.points[0].y).toBeCloseTo(placed.points[placed.points.length - 1].y);
+    const jog = {
+      x: 0,
+      y: 0,
+      shaped: true,
+      from: { side: "e" as const, at: 54 },
+      to: { side: "w" as const, at: 62 },
+      corners: [
+        { x: 140, y: 54 },
+        { x: 140, y: 62 },
+      ],
+    };
+    const healed = edgeRoute(from, to, jog);
+    expect(healed.corners).toHaveLength(0);
+    expect(healed.points[0].y).toBeCloseTo(healed.points[healed.points.length - 1].y);
+    const detour = {
+      x: 0,
+      y: 0,
+      shaped: true,
+      from: { side: "e" as const, at: 54 },
+      to: { side: "w" as const, at: 120 },
+      corners: [
+        { x: 140, y: 54 },
+        { x: 140, y: 120 },
+      ],
+    };
+    expect(edgeRoute(from, to, detour).corners.length).toBeGreaterThan(0);
+  });
+
   it("runs a line straight into the center of the symbol it reaches", () => {
     const from: SheetNode = { id: "mark-a", kind: "it", symbol: "rectangle", label: "", x: 0, y: 0, width: 40, height: 200, flowIds: [] };
     const to: SheetNode = { id: "mark-b", kind: "it", symbol: "rectangle", label: "", x: 220, y: 48, width: 120, height: 64, flowIds: [] };
@@ -501,6 +564,35 @@ describe("MIFA sheet built from the flow register", () => {
     expect(Number(match![1])).toBeCloseTo(right, 0);
     expect(Number(match![2])).toBeGreaterThanOrEqual(top);
     expect(Number(match![2])).toBeLessThanOrEqual(bottom);
+  });
+
+  it("keeps the sides chosen on the two symbols", () => {
+    const from: SheetNode = { id: "mark-warehouse", kind: "it", symbol: "rectangle", label: "", x: 200, y: 40, width: 900, height: 280, flowIds: [] };
+    const to: SheetNode = { id: "mark-park", kind: "it", symbol: "rectangle", label: "", x: 180, y: 400, width: 800, height: 260, flowIds: [] };
+    const closest = edgeRoute(from, to);
+    expect(closest.from.side).toBe("s");
+    const bend = routeBetweenSides(from, to, "e", "w");
+    const route = edgeRoute(from, to, bend);
+    expect(route.from.side).toBe("e");
+    expect(route.to.side).toBe("w");
+    const start = route.points[0];
+    const next = route.points[1];
+    const end = route.points[route.points.length - 1];
+    const before = route.points[route.points.length - 2];
+    expect(next.x).toBeGreaterThan(start.x);
+    expect(before.x).toBeLessThan(end.x);
+    expect(end.x).toBeCloseTo(to.x);
+    const met = edgeRoute(from, to, routeToward(from, to, { x: to.x - 12, y: to.y + 24 }, "e", "w"));
+    const metEnd = met.points[met.points.length - 1];
+    expect(met.to.side).toBe("w");
+    expect(metEnd.x).toBeCloseTo(to.x);
+    expect(metEnd.y).toBeCloseTo(to.y + 24);
+    expect(Math.abs(metEnd.y - (to.y + to.height / 2))).toBeGreaterThan(40);
+    const inside = (point: { x: number; y: number }, box: SheetNode) => point.x > box.x + 1 && point.x < box.x + box.width - 1 && point.y > box.y + 1 && point.y < box.y + box.height - 1;
+    for (const point of route.points.slice(1, -1)) {
+      expect(inside(point, from)).toBe(false);
+      expect(inside(point, to)).toBe(false);
+    }
   });
 
   it("leaves the bottom of a house when the next symbol is just to the right and below", () => {
@@ -675,14 +767,14 @@ describe("MIFA sheet built from the flow register", () => {
     const saved = {
       ...emptyDocument(),
       flows: [blankFlow("1")],
-      marks: [{ id: "mark-1", name: "Note", symbol: "rectangle" as const, x: 12, y: 24, width: 80, height: 40, shape: "text" as const, color: "#c5221f", align: "left" as const, bold: true, font: 24 }],
-      poses: { "dock:1": { flip: true as const, turn: 90 as const } },
-      icons: { "a>b:material::Forklift": { x: 4, y: 8, width: 40, height: 24, flip: true as const, turn: 180 as const } },
+      marks: [{ id: "mark-1", name: "Note", symbol: "rectangle" as const, x: 12, y: 24, width: 80, height: 40, shape: "text" as const, color: "#c5221f", align: "left" as const, bold: true, font: 24, leading: 1.6, tracking: 2, face: "serif" as const }],
+      poses: { "dock:1": { flip: true as const, turn: 90 as const, color: "#c5221f" } },
+      icons: { "a>b:material::Forklift": { x: 4, y: 8, width: 40, height: 24, flip: true as const, turn: 180 as const, color: "#00b0f0" } },
     };
     const restored = workbookToDocument(documentToWorkbook(saved));
-    expect(restored.marks?.[0]).toMatchObject({ color: "#c5221f", align: "left", bold: true, font: 24 });
-    expect(restored.poses?.["dock:1"]).toEqual({ flip: true, turn: 90 });
-    expect(restored.icons?.["a>b:material::Forklift"]).toEqual({ x: 4, y: 8, width: 40, height: 24, flip: true, turn: 180 });
+    expect(restored.marks?.[0]).toMatchObject({ color: "#c5221f", align: "left", bold: true, font: 24, leading: 1.6, tracking: 2, face: "serif" });
+    expect(restored.poses?.["dock:1"]).toEqual({ flip: true, turn: 90, color: "#c5221f" });
+    expect(restored.icons?.["a>b:material::Forklift"]).toEqual({ x: 4, y: 8, width: 40, height: 24, flip: true, turn: 180, color: "#00b0f0" });
     expect(parseMifaDocument(JSON.parse(JSON.stringify(saved)))?.marks?.[0].bold).toBe(true);
     const sameShape = (next: { width: number; height: number }, prev: { width: number; height: number }) => {
       const ideal = next.width >= next.height ? (next.width * prev.height) / prev.width : (next.height * prev.width) / prev.height;
@@ -850,6 +942,37 @@ describe("MIFA sheet built from the flow register", () => {
     expect(held.fixed?.["mark-note"]).toBe(true);
     expect(parseMifaDocument(JSON.parse(JSON.stringify(held)))?.fixed?.["mark-note"]).toBe(true);
     expect(setLayerLock(held, ["mark-note"], false).fixed).toBeUndefined();
+    const inside = marqueeHits(
+      [
+        { id: "mark-room", x: 0, y: 0, width: 400, height: 300 },
+        { id: "mark-a", x: 40, y: 40, width: 20, height: 20 },
+        { id: "mark-b", x: 80, y: 40, width: 20, height: 20 },
+        { id: "mark-lock", x: 200, y: 40, width: 16, height: 16 },
+      ],
+      { x: 30, y: 30, width: 90, height: 40 },
+      { "mark-room": true, "mark-lock": true },
+    );
+    expect(inside).toEqual(["mark-a", "mark-b"]);
+    const around = marqueeHits(
+      [
+        { id: "mark-room", x: 0, y: 0, width: 400, height: 300 },
+        { id: "mark-lock", x: 40, y: 40, width: 16, height: 16 },
+      ],
+      { x: 20, y: 20, width: 80, height: 80 },
+      { "mark-room": true, "mark-lock": true },
+    );
+    expect(around).toEqual(["mark-lock"]);
+    const bounds = { x: 100, y: 40, width: 80, height: 40 };
+    expect(pasteOrigin(bounds, "place")).toEqual({ x: 100, y: 40 });
+    expect(pasteOrigin(bounds, { x: 400, y: 300 })).toEqual({ x: 360, y: 280 });
+    expect(pasteOrigin(bounds, { x: 400, y: 300 }, 2)).toEqual({ x: 384, y: 304 });
+    const shift = pasteShift({ x: 10, y: 14 }, { x: 103, y: 51 }, false);
+    expect([10, 13].map((x) => x + shift.dx)).toEqual([104, 107]);
+    expect([14, 22].map((y) => y + shift.dy)).toEqual([48, 56]);
+    expect(pasteShift({ x: 411, y: 126 }, { x: 411, y: 126 }, true)).toEqual({ dx: 0, dy: 0 });
+    expect(straightMove(30, 8, false)).toEqual({ dx: 30, dy: 8 });
+    expect(straightMove(30, 8, true)).toEqual({ dx: 30, dy: 0 });
+    expect(straightMove(6, -20, true)).toEqual({ dx: 0, dy: -20 });
   });
 
   it("draws one line between the two symbols that were clicked", () => {
@@ -875,6 +998,24 @@ describe("MIFA sheet built from the flow register", () => {
     const supplierToDock = connectSymbols(doc, "supplier:Supplier", "dock:1", "material");
     expect(supplierToDock.document.links).toHaveLength(1);
     expect(supplierToDock.edgeId).not.toBe("supplier:Supplier>dock:1:material");
+  });
+
+  it("points a smaller arrow along the way a bent line leaves each corner", () => {
+    const points = [
+      { x: 0, y: 0 },
+      { x: 80, y: 0 },
+      { x: 80, y: 60 },
+    ];
+    const forward = cornerArrowHeads(points, true);
+    expect(forward).toHaveLength(1);
+    expect(forward[0].x).toBeCloseTo(80);
+    expect(forward[0].y).toBeCloseTo(0);
+    expect(forward[0].angle).toBeCloseTo(Math.PI / 2);
+    const back = cornerArrowHeads(points, false);
+    expect(back[0].x).toBeCloseTo(80);
+    expect(back[0].y).toBeCloseTo(0);
+    expect(back[0].angle).toBeCloseTo(Math.PI);
+    expect(cornerArrowHeads([{ x: 0, y: 0 }, { x: 40, y: 0 }], true)).toHaveLength(0);
   });
 
   it("puts the grab point on the arrowhead, outside the symbol", () => {
@@ -940,17 +1081,63 @@ describe("MIFA sheet built from the flow register", () => {
   });
 });
 
-describe("forklift box stroke", () => {
-  it("uses the standalone small-box line weight on the boxes and leaves other symbols alone", () => {
+describe("small box stroke", () => {
+  it("uses the same line weight on every small box and leaves the vehicle alone", () => {
     const full = SYMBOL_ART.find((art) => art.id === "materials-forklift-sb-full");
     const empty = SYMBOL_ART.find((art) => art.id === "materials-forklift-sb-empty");
     const pallet = SYMBOL_ART.find((art) => art.id === "inventories-small-boxes-pallet-full");
-    const stock = SYMBOL_ART.find((art) => art.id === "inventories-controlled-inventory-small-boxes-full");
-    expect(full && empty && pallet && stock).toBeTruthy();
+    const cart = SYMBOL_ART.find((art) => art.id === "material-small-boxes-delivered-by-flat-carts-full");
+    const truck = SYMBOL_ART.find((art) => art.id === "materials-truck-transfer");
+    const big = SYMBOL_ART.find((art) => art.id === "material-big-container-delivered-by-tuggaer-cart-full");
+    expect(full && empty && pallet && cart && truck && big).toBeTruthy();
+    const ratio = 7372.3 / 87677.5;
     const stroke = carriedCellStroke(full!);
     expect(stroke).toBeLessThan(full!.paths[0].width / 2);
     expect(carriedCellStroke(empty!)).toBeGreaterThan((stroke ?? 0) * 0.9);
-    expect(carriedCellStroke(pallet!)).toBeNull();
-    expect(carriedCellStroke(stock!)).toBeNull();
+    expect(carriedCellStroke(pallet!)).toBeCloseTo(7372.3, 0);
+    const cartStroke = carriedCellStroke(cart!);
+    const cartCell = cart!.paths.find((path) => path.fill === "#00ff00" && path.d.includes("Z"));
+    expect(cartCell).toBeTruthy();
+    const nums = cartCell!.d.match(/-?\d+(?:\.\d+)?/g)!.map(Number);
+    const xs = [nums[0], nums[2], nums[4], nums[6]];
+    const ys = [nums[1], nums[3], nums[5], nums[7]];
+    const short = Math.min(Math.max(...xs) - Math.min(...xs), Math.max(...ys) - Math.min(...ys));
+    expect(cartStroke! / short).toBeGreaterThan(ratio * 0.9);
+    expect(cartStroke! / short).toBeLessThan(ratio * 1.2);
+    expect(cartStroke!).toBeLessThan(cartCell!.width / 4);
+    expect(carriedCellStroke(truck!)).toBeNull();
+    expect(carriedCellStroke(big!)).toBeNull();
+  });
+});
+
+describe("line tool", () => {
+  it("keeps a flat drag straight and a crossing drag on the other diagonal", () => {
+    expect(lineMarkBox({ x: 10, y: 10 }, { x: 14, y: 12 })).toBeNull();
+    expect(lineMarkBox({ x: 10, y: 20 }, { x: 100, y: 24 })).toEqual({ x: 8, y: 23, width: 96, height: 2 });
+    expect(lineMarkBox({ x: 20, y: 10 }, { x: 22, y: 100 })).toEqual({ x: 23, y: 8, width: 2, height: 96 });
+    expect(lineMarkBox({ x: 16, y: 16 }, { x: 80, y: 64 })).toEqual({ x: 16, y: 16, width: 64, height: 48 });
+    expect(lineMarkBox({ x: 16, y: 64 }, { x: 80, y: 16 })).toEqual({ x: 16, y: 16, width: 64, height: 48, flip: true });
+  });
+
+  it("keeps a line mark through the workbook", () => {
+    const doc = {
+      ...emptyDocument(),
+      marks: [{ id: "mark-line", name: "", symbol: "rectangle" as const, shape: "line" as const, x: 16, y: 23, width: 96, height: 2, fill: "none", weight: 2, flip: true as const, dash: "7 4", arrow: "end" as const }],
+    };
+    const back = workbookToDocument(documentToWorkbook(doc));
+    expect(back.marks?.[0]).toMatchObject({ shape: "line", x: 16, y: 23, width: 96, height: 2, fill: "none", weight: 2, flip: true, dash: "7 4", arrow: "end" });
+  });
+
+  it("keeps a rounded rectangle and stops the curve at an oval", () => {
+    const doc = {
+      ...emptyDocument(),
+      marks: [{ id: "mark-box", name: "", symbol: "rectangle" as const, shape: "rectangle" as const, x: 8, y: 8, width: 160, height: 40, radius: 12 }],
+    };
+    const back = workbookToDocument(documentToWorkbook(doc));
+    expect(back.marks?.[0].radius).toBe(12);
+    const tooRound = parseMifaDocument({ ...doc, marks: [{ ...doc.marks[0], radius: 80 }] });
+    expect(tooRound?.marks?.[0].radius).toBe(20);
+    const square = parseMifaDocument({ ...doc, marks: [{ ...doc.marks[0], radius: 0 }] });
+    expect(square?.marks?.[0].radius).toBeUndefined();
   });
 });

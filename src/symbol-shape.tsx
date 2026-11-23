@@ -3,7 +3,7 @@ import type { SymbolId } from "./document";
 import { LINE_CAR } from "./line-car";
 import { artBounds, type ArtPath, type SymbolArt } from "./symbol-art";
 
-const ink = "#202124";
+const ink = "currentColor";
 /** Sheet pixels. The same weight as a flow line, and it stays that weight when a symbol is resized. */
 const PEN = 1.7;
 /** Old production line, top to bottom: three red, three green, three teal, one grey, then the same again. */
@@ -45,6 +45,7 @@ export function SymbolShape({
   pose,
   selected = false,
   armed = false,
+  color,
 }: {
   symbol: SymbolId;
   width: number;
@@ -53,6 +54,8 @@ export function SymbolShape({
   pose?: { flip?: boolean; turn?: number };
   selected?: boolean;
   armed?: boolean;
+  /** Black lines and the name. Omitted keeps the original black. */
+  color?: string;
 }) {
   const bodyBottom = label ? height - 22 : height - 2;
   const turn = pose?.turn ?? 0;
@@ -61,7 +64,7 @@ export function SymbolShape({
   const glyphHeight = sideways ? width : bodyBottom;
   const flip = pose?.flip ? -1 : 1;
   return (
-    <svg width={width} height={height} viewBox={`0 0 ${width} ${height}`} className="overflow-visible">
+    <svg width={width} height={height} viewBox={`0 0 ${width} ${height}`} className="overflow-visible" style={{ color: !color || color.toLowerCase() === "#202124" || color.toLowerCase() === "#000000" ? "#202124" : color }}>
       {turn || pose?.flip ? (
         <g transform={`translate(${width / 2} ${bodyBottom / 2}) rotate(${turn}) scale(${flip} 1) translate(${-glyphWidth / 2} ${-glyphHeight / 2})`}>
           <Glyph symbol={symbol} width={glyphWidth} bottom={glyphHeight} />
@@ -147,51 +150,105 @@ function fittedPen(width: number, height: number) {
 
 /** Stroke divided by the short side of one cell on a standalone small-box pallet. */
 const PALLET_BOX_STROKE = 7372.3 / 87677.5;
-const FORKLIFT_BOXES = new Set(["materials-forklift-sb-full", "materials-forklift-sb-empty"]);
+
+type Cell = { x: number; y: number; width: number; height: number; fill: string };
+
+function pathNumbers(d: string) {
+  return d.match(/-?\d+(?:\.\d+)?/g)?.map(Number) ?? [];
+}
 
 function axisRect(d: string) {
-  const nums = d.match(/-?\d+(?:\.\d+)?/g);
-  if (!nums || nums.length < 8 || nums.length > 10) return null;
+  const nums = pathNumbers(d);
+  if (nums.length < 8 || nums.length > 10) return null;
   const xs: number[] = [];
   const ys: number[] = [];
   for (let index = 0; index + 1 < nums.length; index += 2) {
-    xs.push(Number(nums[index]));
-    ys.push(Number(nums[index + 1]));
+    xs.push(nums[index]);
+    ys.push(nums[index + 1]);
   }
-  const width = Math.max(...xs) - Math.min(...xs);
-  const height = Math.max(...ys) - Math.min(...ys);
-  return width > 0 && height > 0 ? { width, height } : null;
+  const x = Math.min(...xs);
+  const y = Math.min(...ys);
+  const width = Math.max(...xs) - x;
+  const height = Math.max(...ys) - y;
+  return width > 0 && height > 0 ? { x, y, width, height } : null;
 }
 
-function isCarriedBox(art: SymbolArt, path: ArtPath) {
-  if (!FORKLIFT_BOXES.has(art.id)) return false;
-  if (!path.fill) return Boolean(path.stroke);
+/** A square-ish cell, small next to the whole symbol. Shelves and truck bodies are not cells. */
+function cellOf(art: SymbolArt, path: ArtPath): Cell | null {
+  const fill = path.fill?.toLowerCase();
+  if (fill !== "#00ff00" && fill !== "#ffffff") return null;
   const rect = axisRect(path.d);
-  if (!rect) return false;
-  const bounds = artBounds(art);
+  if (!rect) return null;
   const minor = Math.min(rect.width, rect.height);
   const major = Math.max(rect.width, rect.height);
-  return minor / major >= 0.45 && minor <= Math.min(bounds.width, bounds.height) * 0.25;
+  if (minor / major < 0.45) return null;
+  const bounds = artBounds(art);
+  if (minor > Math.min(bounds.width, bounds.height) * 0.45) return null;
+  return { ...rect, fill };
 }
 
-/** Box lines on the forklift, in the drawing's own units. The truck keeps its own line weight. */
-export function carriedCellStroke(art: SymbolArt) {
-  if (!FORKLIFT_BOXES.has(art.id)) return null;
-  let short = 0;
-  for (const path of art.paths) {
-    if (!isCarriedBox(art, path) || !path.fill) continue;
-    const rect = axisRect(path.d);
-    if (!rect) continue;
-    short = Math.max(short, Math.min(rect.width, rect.height));
+/** The repeated green cells, plus white cells of that same size. An empty stack is the white grid alone. */
+function smallBoxCells(art: SymbolArt) {
+  if (art.id.startsWith("material-flat-cart-") || art.id.startsWith("material-tugger-train-") || art.id.startsWith("material-tugger-cart-") || art.id.startsWith("material-cart-train-")) return [];
+  const cells = art.paths.map((path) => cellOf(art, path)).filter((cell): cell is Cell => cell !== null);
+  const green = cells.filter((cell) => cell.fill === "#00ff00");
+  const white = cells.filter((cell) => cell.fill === "#ffffff");
+  const model = green.length ? green : white;
+  if (model.length < (green.length ? 1 : 4)) return [];
+  const shorts = model.map((cell) => Math.min(cell.width, cell.height)).sort((a, b) => a - b);
+  const typical = shorts[Math.floor(shorts.length / 2)];
+  const sameSize = (cell: Cell) => Math.abs(Math.min(cell.width, cell.height) - typical) / typical < 0.35;
+  return (green.length ? [...green, ...white] : white).filter(sameSize);
+}
+
+/** The X already drawn across a stack. A truck outline is not one of these. */
+function isBoxCross(d: string) {
+  const nums = pathNumbers(d);
+  if (nums.length < 8) return false;
+  let legs = 0;
+  for (let index = 0; index + 3 < nums.length; index += 2) {
+    const dx = Math.abs(nums[index + 2] - nums[index]);
+    const dy = Math.abs(nums[index + 3] - nums[index + 1]);
+    if (dx < 1 || dy < 1) return false;
+    const ratio = dx / dy;
+    if (ratio < 0.35 || ratio > 2.8) return false;
+    legs += 1;
   }
+  return legs >= 3;
+}
+
+function boxCells(art: SymbolArt) {
+  return smallBoxCells(art);
+}
+
+function isSmallBoxInk(art: SymbolArt, path: ArtPath, cells = boxCells(art)) {
+  if (!cells.length) return false;
+  const rect = axisRect(path.d);
+  if (rect && cells.some((cell) => Math.abs(cell.x - rect.x) < 1 && Math.abs(cell.y - rect.y) < 1)) return true;
+  return !path.fill && isBoxCross(path.d);
+}
+
+/** Box lines, in the drawing's own units. The vehicle keeps its own line weight. */
+export function carriedCellStroke(art: SymbolArt) {
+  const cells = boxCells(art);
+  if (!cells.length) return null;
+  const short = Math.max(...cells.map((cell) => Math.min(cell.width, cell.height)));
   return short > 0 ? short * PALLET_BOX_STROKE : null;
 }
 
-export function VectorArt({ art, width, height, selected = false }: { art: SymbolArt; width: number; height: number; selected?: boolean }) {
+function painted(color: string | null | undefined, ink?: string) {
+  if (!ink || !color) return color ?? "none";
+  const hex = color.toLowerCase();
+  if (hex === "#000000" || hex === "#202124") return ink;
+  return color;
+}
+
+export function VectorArt({ art, width, height, selected = false, ink }: { art: SymbolArt; width: number; height: number; selected?: boolean; ink?: string }) {
+  const tint = ink && ink.toLowerCase() !== "#202124" && ink.toLowerCase() !== "#000000" ? ink : undefined;
   if (art.id === "process-supplier") {
     return (
       <svg width={width} height={height} viewBox={`0 0 ${Math.max(width, 1)} ${Math.max(height, 1)}`} className="overflow-visible">
-        <path d={supplierRoof(width, height)} fill="none" stroke="#000000" strokeWidth={fittedPen(width, height)} strokeLinejoin="round" strokeLinecap="round" />
+        <path d={supplierRoof(width, height)} fill="none" stroke={tint || "#000000"} strokeWidth={fittedPen(width, height)} strokeLinejoin="round" strokeLinecap="round" />
         {selected ? <rect x={0} y={0} width={Math.max(0, width)} height={Math.max(0, height)} fill="none" stroke="#1b4f9c" strokeWidth={PEN} /> : null}
       </svg>
     );
@@ -199,7 +256,9 @@ export function VectorArt({ art, width, height, selected = false }: { art: Symbo
   const bounds = artBounds(art);
   const unit = Math.min(width / Math.max(bounds.width, 1), height / Math.max(bounds.height, 1)) || 1;
   const pen = fittedPen(width, height) / unit;
+  const cells = boxCells(art);
   const cellPen = carriedCellStroke(art);
+  const crossed = art.paths.some((path) => !path.fill && isBoxCross(path.d));
   const base = import.meta.env.BASE_URL;
   return (
     <svg width={width} height={height} viewBox={`${bounds.x} ${bounds.y} ${bounds.width} ${bounds.height}`} preserveAspectRatio="none" className="overflow-visible">
@@ -210,13 +269,21 @@ export function VectorArt({ art, width, height, selected = false }: { art: Symbo
         <path
           key={index}
           d={path.arrow ? sizedArrow(path.d, pen / path.arrow) : path.d}
-          fill={path.fill ?? "none"}
-          stroke={path.stroke ?? "none"}
-          strokeWidth={path.stroke ? Math.min(path.width > 0 ? path.width : pen, pen, cellPen !== null && isCarriedBox(art, path) ? cellPen : Infinity) : undefined}
+          fill={painted(path.fill, tint)}
+          stroke={painted(path.stroke, tint)}
+          strokeWidth={path.stroke ? Math.min(path.width > 0 ? path.width : pen, pen, cellPen !== null && isSmallBoxInk(art, path, cells) ? cellPen : Infinity) : undefined}
           strokeLinejoin="round"
           strokeLinecap="round"
         />
       ))}
+      {cellPen !== null && !crossed
+        ? cells.map((cell) => (
+            <g key={`box-${cell.x}-${cell.y}`} fill="none" stroke={tint || "#000000"} strokeWidth={cellPen} strokeLinejoin="round" strokeLinecap="round">
+              <line x1={cell.x} y1={cell.y} x2={cell.x + cell.width} y2={cell.y + cell.height} />
+              <line x1={cell.x + cell.width} y1={cell.y} x2={cell.x} y2={cell.y + cell.height} />
+            </g>
+          ))
+        : null}
       {selected ? <rect x={bounds.x} y={bounds.y} width={bounds.width} height={bounds.height} fill="none" stroke="#1b4f9c" strokeWidth={pen} /> : null}
     </svg>
   );
@@ -295,22 +362,25 @@ export function ProductionLine({
   height,
   pattern = "sequence",
   frame = false,
+  ink,
 }: {
   width: number;
   height: number;
   pattern?: LinePattern;
   frame?: boolean;
+  ink?: string;
 }) {
   const clipId = useId().replace(/:/g, "");
   const { left, right, gap, carW, carH, pitch } = productionLineMetrics(width);
   const colors = pattern === "batch" ? BATCH_COLORS : SEQUENCE_COLORS;
+  const rail = ink && ink.toLowerCase() !== "#202124" && ink.toLowerCase() !== "#000000" ? ink : "#000";
   const count = Math.max(1, Math.ceil(Math.max(height, 1) / Math.max(pitch, 1)));
   const sx = carW / LINE_CAR.width;
   const sy = carH / LINE_CAR.height;
   return (
     <g>
-      <rect x={0} y={0} width={left} height={height} fill="#000" />
-      <rect x={width - right} y={0} width={right} height={height} fill="#000" />
+      <rect x={0} y={0} width={left} height={height} fill={rail} />
+      <rect x={width - right} y={0} width={right} height={height} fill={rail} />
       <clipPath id={clipId}>
         <rect x={0} y={0} width={width} height={height} />
       </clipPath>
@@ -335,15 +405,17 @@ export function ProductionLineArt({
   height,
   pattern = "sequence",
   frame = false,
+  ink,
 }: {
   width: number;
   height: number;
   pattern?: LinePattern;
   frame?: boolean;
+  ink?: string;
 }) {
   return (
     <svg width={width} height={height} viewBox={`0 0 ${width} ${height}`} className="overflow-visible">
-      <ProductionLine width={width} height={height} pattern={pattern} frame={frame} />
+      <ProductionLine width={width} height={height} pattern={pattern} frame={frame} ink={ink} />
     </svg>
   );
 }

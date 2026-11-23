@@ -79,11 +79,19 @@ export type ProjectInfo = {
   updated: string;
 };
 
-export type MarkShape = "text" | "rectangle" | "ellipse";
+export type MarkShape = "text" | "rectangle" | "ellipse" | "line";
 
 export type QuarterTurn = 0 | 90 | 180 | 270;
 
 export type TextAlign = "left" | "center" | "right";
+
+export const TEXT_FACES = [
+  { id: "sans", label: "Sans", family: "ui-sans-serif, system-ui, sans-serif" },
+  { id: "serif", label: "Serif", family: "Georgia, 'Times New Roman', serif" },
+  { id: "mono", label: "Mono", family: "ui-monospace, SFMono-Regular, Menlo, monospace" },
+] as const;
+
+export type TextFace = (typeof TEXT_FACES)[number]["id"];
 
 /** One stretch of letters that share a style. A line break is a newline inside the text. */
 export type TextRun = {
@@ -113,6 +121,12 @@ export type Mark = {
   bold?: boolean;
   /** Type size in pixels. The frame follows the letters. */
   font?: number;
+  /** Line height as a multiple of the type size. Omitted is 1.25. */
+  leading?: number;
+  /** Extra space between letters, in pixels. Omitted is none. */
+  tracking?: number;
+  /** Typeface. Omitted is Sans. */
+  face?: TextFace;
   /** Styled parts of the text. Omitted means the whole label uses the mark's style. */
   runs?: TextRun[];
   /** Shape fill. Omitted is white. "none" leaves the inside empty. */
@@ -121,6 +135,12 @@ export type Mark = {
   border?: string;
   /** Shape border thickness in pixels. Omitted is 1. Zero hides the border. */
   weight?: number;
+  /** Corner radius of a rectangle, in sheet pixels. Omitted is square. Half the shorter side makes an oval with straight sides. */
+  radius?: number;
+  /** Dash pattern for a drawn line, as SVG lengths. Omitted is solid. */
+  dash?: string;
+  /** Arrowheads on a drawn line. Omitted is none. End follows the direction the line was drawn. */
+  arrow?: ArrowEnds;
 };
 
 export type ArrowEnds = "end" | "start" | "both" | "none";
@@ -161,6 +181,8 @@ export type LineIcon = {
   height: number;
   flip?: boolean;
   turn?: QuarterTurn;
+  /** Black ink in the drawing. Omitted keeps the original black. */
+  color?: string;
   /** Dragged off the line. Otherwise it stays centered on the line as the symbols move. */
   placed?: boolean;
 };
@@ -180,8 +202,8 @@ export type MifaDocument = {
   stack?: StackOrder;
   /** Moved or resized transport icons, keyed by the line and the word that produced them. */
   icons?: Record<string, LineIcon>;
-  /** Flip and rotation for symbols that come from the register. */
-  poses?: Record<string, { flip?: boolean; turn?: QuarterTurn }>;
+  /** Flip, rotation, and ink color for symbols that come from the register. */
+  poses?: Record<string, { flip?: boolean; turn?: QuarterTurn; color?: string }>;
   /** Symbols held at the layout center until they are unlocked. */
   locks?: Record<string, true>;
   /** Held where they are. A locked layer does not move until it is unlocked. */
@@ -451,6 +473,35 @@ export function snap(value: number, grid = 8) {
   return Math.round(value / grid) * grid;
 }
 
+/** Bounds of a straight line. A short drag returns null so a click can fall back to a default segment. */
+export function lineMarkBox(from: { x: number; y: number }, to: { x: number; y: number }) {
+  if (Math.hypot(to.x - from.x, to.y - from.y) < 8) return null;
+  const x1 = snap(from.x);
+  const y1 = snap(from.y);
+  const x2 = snap(to.x);
+  const y2 = snap(to.y);
+  const dx = x2 - x1;
+  const dy = y2 - y1;
+  if (Math.hypot(dx, dy) < 8) return null;
+  const across = dx * dy < 0;
+  if (Math.abs(dy) < 8) return { x: Math.min(x1, x2), y: y1 - 1, width: Math.abs(dx), height: 2 };
+  if (Math.abs(dx) < 8) return { x: x1 - 1, y: Math.min(y1, y2), width: 2, height: Math.abs(dy) };
+  return {
+    x: Math.min(x1, x2),
+    y: Math.min(y1, y2),
+    width: Math.abs(dx),
+    height: Math.abs(dy),
+    ...(across ? { flip: true as const } : {}),
+  };
+}
+
+/** Shift keeps a move on one axis: the longer direction from where the drag started. */
+export function straightMove(dx: number, dy: number, straight: boolean) {
+  if (!straight) return { dx, dy };
+  if (Math.abs(dx) >= Math.abs(dy)) return { dx, dy: 0 };
+  return { dx: 0, dy };
+}
+
 export function nextQuarter(turn: QuarterTurn | undefined): QuarterTurn {
   return (((turn ?? 0) + 90) % 360) as QuarterTurn;
 }
@@ -536,6 +587,21 @@ export function resizeBox(
   return { x: snap(x), y: snap(y), width, height };
 }
 
+/** Top-left of a pasted group. In place keeps the original spot. Otherwise the group center lands on the point, stepping aside each time it is pasted again. */
+export function pasteOrigin(bounds: { x: number; y: number; width: number; height: number }, at: { x: number; y: number } | "place", repeat = 1) {
+  if (at === "place") return { x: bounds.x, y: bounds.y };
+  const step = Math.max(0, repeat - 1) * 24;
+  return { x: at.x - bounds.width / 2 + step, y: at.y - bounds.height / 2 + step };
+}
+
+/** One shift for every pasted symbol. Snapping each symbol on its own would change the gaps. */
+export function pasteShift(bounds: { x: number; y: number }, fitted: { x: number; y: number }, inPlace: boolean) {
+  return {
+    dx: (inPlace ? fitted.x : snap(fitted.x)) - bounds.x,
+    dy: (inPlace ? fitted.y : snap(fitted.y)) - bounds.y,
+  };
+}
+
 /** The outline around every selected box. */
 export function unionBox(boxes: { x: number; y: number; width: number; height: number }[]) {
   if (!boxes.length) return null;
@@ -615,6 +681,20 @@ type SizeBox = { x: number; y: number; width: number; height: number };
 /** Keep a typed font size inside the range the sheet can show. */
 export function clampFont(value: number) {
   return Math.min(200, Math.max(8, Math.round(value)));
+}
+
+/** Line height as a multiple of the type size. */
+export function clampLeading(value: number) {
+  return Math.min(3, Math.max(0.5, Math.round(value * 20) / 20));
+}
+
+/** Extra space between letters, in pixels. */
+export function clampTracking(value: number) {
+  return Math.min(24, Math.max(-4, Math.round(value)));
+}
+
+export function textFamily(face?: TextFace) {
+  return TEXT_FACES.find((item) => item.id === face)?.family ?? TEXT_FACES[0].family;
 }
 
 function sameRunStyle(a: TextRun, b: TextRun) {
@@ -1355,6 +1435,23 @@ export function containerOf(boxes: NestBox[]) {
   return parent;
 }
 
+/** Objects a drag touches. A locked layer that contains the drag is the frame around it, so the drag selects what is inside. */
+export function marqueeHits(
+  boxes: { id: string; x: number; y: number; width: number; height: number }[],
+  band: { x: number; y: number; width: number; height: number },
+  fixed?: Record<string, true>,
+) {
+  return boxes
+    .filter((box) => {
+      const overlaps = box.x < band.x + band.width && box.x + box.width > band.x && box.y < band.y + band.height && box.y + box.height > band.y;
+      if (!overlaps) return false;
+      if (!fixed?.[box.id]) return true;
+      const around = band.x >= box.x && band.y >= box.y && band.x + band.width <= box.x + box.width && band.y + band.height <= box.y + box.height;
+      return !around;
+    })
+    .map((box) => box.id);
+}
+
 /** Lock keeps the current place. Unlock lets the layer move again. */
 export function setLayerLock(doc: MifaDocument, ids: string[], locked: boolean): MifaDocument {
   const fixed = { ...(doc.fixed ?? {}) };
@@ -1451,6 +1548,8 @@ export function edgeRoute(from: SheetNode, to: SheetNode, bend?: LineBend, lane 
     return packRoute(cleaned, fromPort, toPort);
   };
   if (guide?.shaped && guide.from && guide.to) {
+    const straightened = straightenFacing(source, target, guide.from, guide.to, guide.corners);
+    if (straightened) return packRoute(straightened.points, straightened.from, straightened.to);
     const start = portPoint(source, guide.from);
     const end = portPoint(target, guide.to);
     const cleaned = dropColinear(orthogonalize(dedupe([start, ...(guide.corners ?? []), end])));
@@ -1473,28 +1572,74 @@ export function edgeRoute(from: SheetNode, to: SheetNode, bend?: LineBend, lane 
   const laneShift = placed ? 0 : lane * 16;
   const shiftX = (guide?.x ?? 0) + (horizontal ? 0 : laneShift);
   const shiftY = (guide?.y ?? 0) + (horizontal ? laneShift : 0);
-  const centeredY = Math.abs(shiftY) < 0.5 ? fitPort(toCenter.y, source.y, source.height) : null;
-  const centeredX = Math.abs(shiftX) < 0.5 ? fitPort(toCenter.x, source.x, source.width) : null;
-  const laneOnTarget = target.height > source.height + 48 ? fitPort(fromCenter.y + shiftY, target.y, target.height) : null;
-  if (!placed && laneOnTarget == null) {
+  const sharedY = Math.abs(shiftY) < 0.5 ? sharedAxis(fromCenter.y, source.y, source.height, toCenter.y, target.y, target.height) : null;
+  const sharedX = Math.abs(shiftX) < 0.5 ? sharedAxis(fromCenter.x, source.x, source.width, toCenter.x, target.x, target.width) : null;
+  const canRunStraight = (horizontal && sharedY != null) || (!horizontal && sharedX != null);
+  if (!placed && !canRunStraight) {
     const elbow = openElbow(source, target, shiftX, shiftY);
     if (elbow) return packRoute(elbow, pointToPort(source, elbow[0]), pointToPort(target, elbow[elbow.length - 1]));
   }
   const start = horizontal
     ? {
         x: dx >= 0 ? source.x + source.width : source.x,
-        y: laneOnTarget != null ? clampPort(laneOnTarget, source.y, source.height) : (centeredY ?? clampPort(fromCenter.y + shiftY, source.y, source.height)),
+        y: sharedY ?? clampPort(fromCenter.y + shiftY, source.y, source.height),
       }
-    : { x: centeredX ?? clampPort(fromCenter.x + shiftX, source.x, source.width), y: dy >= 0 ? source.y + source.height : source.y };
+    : { x: sharedX ?? clampPort(fromCenter.x + shiftX, source.x, source.width), y: dy >= 0 ? source.y + source.height : source.y };
   const end = horizontal
-    ? { x: dx >= 0 ? target.x : target.x + target.width, y: laneOnTarget ?? centeredY ?? clampPort(toCenter.y + shiftY, target.y, target.height) }
-    : { x: centeredX ?? clampPort(toCenter.x + shiftX, target.x, target.width), y: dy >= 0 ? target.y : target.y + target.height };
+    ? { x: dx >= 0 ? target.x : target.x + target.width, y: sharedY ?? clampPort(toCenter.y + shiftY, target.y, target.height) }
+    : { x: sharedX ?? clampPort(toCenter.x + shiftX, target.x, target.width), y: dy >= 0 ? target.y : target.y + target.height };
   const midX = clamp((start.x + end.x) / 2 + shiftX, page.x + 8, page.x + page.width - 8);
   const midY = clamp((start.y + end.y) / 2 + shiftY, page.y + 8, page.y + page.height - 8);
   const points = horizontal
     ? [start, { x: midX, y: start.y }, { x: midX, y: end.y }, end]
     : [start, { x: start.x, y: midY }, { x: end.x, y: midY }, end];
   return finish(points, pointToPort(source, start), pointToPort(target, end));
+}
+
+/** Line that leaves the chosen side and meets the other symbol where it was clicked, including along a long edge. */
+export function routeToward(from: SheetNode, to: SheetNode, point: { x: number; y: number }, fromSide?: Side, toSide?: Side, fromPoint?: { x: number; y: number }): LineBend {
+  const source = symbolOutline(from);
+  const target = symbolOutline(to);
+  const toPort = toSide ? portAlong(target, toSide, point) : portOnEdge(target, point);
+  if (!fromSide) return slideLineEnd(from, to, undefined, "to", portPoint(target, toPort));
+  const fromPort = fromPoint ? portAlong(source, fromSide, fromPoint) : { side: fromSide, at: portMiddle(source, fromSide) };
+  const start = portPoint(source, fromPort);
+  const end = portPoint(target, toPort);
+  const points = routeThrough(start, end, fromPort.side, toPort.side, leadOut(start, fromPort.side), leadOut(end, toPort.side), source, target);
+  return shapeBend(from, to, points);
+}
+
+function portAlong(box: { x: number; y: number; width: number; height: number }, side: Side, point: { x: number; y: number }): LinePort {
+  const across = side === "n" || side === "s";
+  return { side, at: snap(clampPort(across ? point.x : point.y, across ? box.x : box.y, across ? box.width : box.height)) };
+}
+
+function portMiddle(box: { x: number; y: number; width: number; height: number }, side: Side) {
+  const across = side === "n" || side === "s";
+  const origin = across ? box.x : box.y;
+  const size = across ? box.width : box.height;
+  return snap(clampPort(origin + size / 2, origin, size));
+}
+
+/** Orthogonal line that leaves the chosen side and arrives on the chosen side. */
+export function routeBetweenSides(from: SheetNode, to: SheetNode, fromSide: Side, toSide: Side): LineBend {
+  const source = symbolOutline(from);
+  const target = symbolOutline(to);
+  const fromAcross = fromSide === "n" || fromSide === "s";
+  const toAcross = toSide === "n" || toSide === "s";
+  const fromMiddle = fromAcross ? source.x + source.width / 2 : source.y + source.height / 2;
+  const toMiddle = toAcross ? target.x + target.width / 2 : target.y + target.height / 2;
+  const aligned = fromAcross === toAcross
+    ? fromAcross
+      ? sharedAxis(fromMiddle, source.x, source.width, toMiddle, target.x, target.width)
+      : sharedAxis(fromMiddle, source.y, source.height, toMiddle, target.y, target.height)
+    : null;
+  const fromPort: LinePort = { side: fromSide, at: aligned ?? fromMiddle };
+  const toPort: LinePort = { side: toSide, at: aligned ?? toMiddle };
+  const start = portPoint(source, fromPort);
+  const end = portPoint(target, toPort);
+  const points = routeThrough(start, end, fromSide, toSide, leadOut(start, fromSide), leadOut(end, toSide), source, target);
+  return shapeBend(from, to, points);
 }
 
 /** One corner when the next symbol is off to the side and above or below. Leave the top or bottom so the line does not step off the side and drop. */
@@ -2141,14 +2286,7 @@ function closerTo(point: Point, box: Outline, other: Outline) {
   return Math.hypot(point.x - here.x, point.y - here.y) <= Math.hypot(point.x - there.x, point.y - there.y);
 }
 
-/** The size a transport icon has when it first sits on a line. */
-export function fittedIconBox(natural: { width: number; height: number }) {
-  const longest = Math.max(natural.width, natural.height);
-  const fit = longest > 0 ? 72 / longest : 1;
-  return { width: natural.width * fit, height: natural.height * fit };
-}
-
-/** Seat a transport icon beside the longest straight run, clear of the stroke and the corners. */
+/** Seat a transport icon beside the longest straight run, clear of the stroke and the corners. `natural` is the icon's own size. */
 export function seatLineIcon(points: { x: number; y: number }[], natural: { width: number; height: number }, index: number, count: number) {
   let best = { a: points[0], b: points[Math.min(1, points.length - 1)], len: 0, horizontal: true };
   for (let i = 0; i < points.length - 1; i += 1) {
@@ -2157,9 +2295,8 @@ export function seatLineIcon(points: { x: number; y: number }[], natural: { widt
     const len = Math.hypot(b.x - a.x, b.y - a.y);
     if (len > best.len) best = { a, b, len, horizontal: Math.abs(b.x - a.x) >= Math.abs(b.y - a.y) };
   }
-  const fitted = fittedIconBox(natural);
-  const width = fitted.width;
-  const height = fitted.height;
+  const width = natural.width;
+  const height = natural.height;
   const gap = 14;
   const span = count * (best.horizontal ? width : height) + 8 * Math.max(0, count - 1);
   const box = best.horizontal
@@ -2191,10 +2328,10 @@ function routeHits(points: { x: number; y: number }[], box: { x: number; y: numb
 }
 
 /** Draw the stroke in pieces so it stops at a symbol instead of cutting through it. */
-export function strokeAround(points: { x: number; y: number }[], boxes: { x: number; y: number; width: number; height: number }[]) {
+export function visibleSegments(points: { x: number; y: number }[], boxes: { x: number; y: number; width: number; height: number }[]) {
   const pad = 4;
   const blocked = boxes.map((box) => ({ x: box.x - pad, y: box.y - pad, width: box.width + pad * 2, height: box.height + pad * 2 }));
-  const parts: string[] = [];
+  const segments: { x1: number; y1: number; x2: number; y2: number }[] = [];
   for (let i = 0; i < points.length - 1; i += 1) {
     const a = points[i];
     const b = points[i + 1];
@@ -2217,10 +2354,21 @@ export function strokeAround(points: { x: number; y: number }[], boxes: { x: num
       const from = { x: a.x + (b.x - a.x) * start, y: a.y + (b.y - a.y) * start };
       const to = { x: a.x + (b.x - a.x) * end, y: a.y + (b.y - a.y) * end };
       if (Math.hypot(to.x - from.x, to.y - from.y) < 1) continue;
-      parts.push(`M ${from.x} ${from.y} L ${to.x} ${to.y}`);
+      segments.push({ x1: from.x, y1: from.y, x2: to.x, y2: to.y });
     }
   }
-  return parts.join(" ");
+  return segments;
+}
+
+export function strokeAround(points: { x: number; y: number }[], boxes: { x: number; y: number; width: number; height: number }[]) {
+  let path = "";
+  let last: { x: number; y: number } | null = null;
+  for (const segment of visibleSegments(points, boxes)) {
+    const joined = last !== null && Math.abs(last.x - segment.x1) < 0.5 && Math.abs(last.y - segment.y1) < 0.5;
+    path += joined ? ` L ${segment.x2} ${segment.y2}` : `${path ? " " : ""}M ${segment.x1} ${segment.y1} L ${segment.x2} ${segment.y2}`;
+    last = { x: segment.x2, y: segment.y2 };
+  }
+  return path;
 }
 
 function segmentInside(a: { x: number; y: number }, b: { x: number; y: number }, box: { x: number; y: number; width: number; height: number }) {
@@ -2264,6 +2412,21 @@ function dropColinear(points: { x: number; y: number }[]) {
     const flat = Math.abs(prev.y - point.y) < 0.5 && Math.abs(point.y - next.y) < 0.5;
     return !upright && !flat;
   });
+}
+
+/** A small arrow seated on each bend, pointing the way the line continues. Straight runs have none. */
+export function cornerArrowHeads(points: { x: number; y: number }[], towardEnd: boolean) {
+  const heads: { x: number; y: number; angle: number }[] = [];
+  for (let index = 1; index < points.length - 1; index += 1) {
+    const corner = points[index];
+    const next = points[towardEnd ? index + 1 : index - 1];
+    const dx = next.x - corner.x;
+    const dy = next.y - corner.y;
+    const length = Math.hypot(dx, dy);
+    if (length < 22) continue;
+    heads.push({ x: corner.x, y: corner.y, angle: Math.atan2(dy, dx) });
+  }
+  return heads;
 }
 
 /** A point on the arrowhead, back from the tip along the line, where the head can be grabbed. */
@@ -2335,6 +2498,40 @@ function fitPort(value: number, origin: number, size: number) {
   const inset = Math.min(8, size / 3);
   if (value < origin + inset || value > origin + size - inset) return null;
   return value;
+}
+
+/** One coordinate both symbols can meet on, so a facing pair stays a straight line. The shorter side keeps its center when that center lands on the longer side. */
+function sharedAxis(fromCenter: number, fromOrigin: number, fromSize: number, toCenter: number, toOrigin: number, toSize: number) {
+  const shorter = fromSize <= toSize ? fromCenter : toCenter;
+  const longer = shorter === fromCenter ? toCenter : fromCenter;
+  if (fitPort(shorter, fromOrigin, fromSize) != null && fitPort(shorter, toOrigin, toSize) != null) return shorter;
+  if (fitPort(longer, fromOrigin, fromSize) != null && fitPort(longer, toOrigin, toSize) != null) return longer;
+  const lo = Math.max(fromOrigin, toOrigin);
+  const hi = Math.min(fromOrigin + fromSize, toOrigin + toSize);
+  if (hi - lo >= 8) return (lo + hi) / 2;
+  return null;
+}
+
+/** A small step between two facing sides is a missed straight line, not a bend the user asked for. */
+function straightenFacing(source: Outline, target: Outline, from: LinePort, to: LinePort, corners?: Point[]) {
+  const fromLevel = from.side === "e" || from.side === "w";
+  const toLevel = to.side === "e" || to.side === "w";
+  if (fromLevel !== toLevel) return null;
+  const offset = Math.abs(from.at - to.at);
+  if (offset < 0.5 || offset > 12) return null;
+  const bends = corners ?? [];
+  if (bends.length > 2) return null;
+  if (bends.length === 2) {
+    const riser = fromLevel ? Math.abs(bends[0].x - bends[1].x) < 0.5 : Math.abs(bends[0].y - bends[1].y) < 0.5;
+    if (!riser) return null;
+  }
+  const shared = fromLevel
+    ? sharedAxis(from.at, source.y, source.height, to.at, target.y, target.height)
+    : sharedAxis(from.at, source.x, source.width, to.at, target.x, target.width);
+  if (shared == null) return null;
+  const fromPort = { side: from.side, at: shared };
+  const toPort = { side: to.side, at: shared };
+  return { from: fromPort, to: toPort, points: [portPoint(source, fromPort), portPoint(target, toPort)] };
 }
 
 function clamp(value: number, min: number, max: number) {
@@ -2470,7 +2667,8 @@ function readIcons(value: unknown): MifaDocument["icons"] {
     if (!box || typeof box.x !== "number" || typeof box.y !== "number" || typeof box.width !== "number" || typeof box.height !== "number") continue;
     if (box.width <= 0 || box.height <= 0) continue;
     const turn = readTurn(box.turn);
-    icons[id] = { x: box.x, y: box.y, width: box.width, height: box.height, ...(box.flip === true ? { flip: true } : {}), ...(turn ? { turn } : {}), ...(box.placed === false ? { placed: false } : {}), ...(box.placed === true ? { placed: true } : {}) };
+    const color = readPaint(box.color);
+    icons[id] = { x: box.x, y: box.y, width: box.width, height: box.height, ...(box.flip === true ? { flip: true } : {}), ...(turn ? { turn } : {}), ...(color && color !== "none" && color !== "#202124" ? { color } : {}), ...(box.placed === false ? { placed: false } : {}), ...(box.placed === true ? { placed: true } : {}) };
   }
   return icons;
 }
@@ -2487,11 +2685,13 @@ function readLocks(value: unknown): MifaDocument["locks"] {
 function readPoses(value: unknown): MifaDocument["poses"] {
   const poses: NonNullable<MifaDocument["poses"]> = {};
   if (!value || typeof value !== "object") return poses;
-  for (const [id, pose] of Object.entries(value as Record<string, { flip?: unknown; turn?: unknown }>)) {
+  for (const [id, pose] of Object.entries(value as Record<string, { flip?: unknown; turn?: unknown; color?: unknown }>)) {
     const turn = readTurn(pose?.turn);
     const flip = pose?.flip === true;
-    if (!flip && !turn) continue;
-    poses[id] = { ...(flip ? { flip: true } : {}), ...(turn ? { turn } : {}) };
+    const color = readPaint(pose?.color);
+    const ink = color && color !== "none" && color !== "#202124" ? color : undefined;
+    if (!flip && !turn && !ink) continue;
+    poses[id] = { ...(flip ? { flip: true } : {}), ...(turn ? { turn } : {}), ...(ink ? { color: ink } : {}) };
   }
   return poses;
 }
@@ -2586,6 +2786,12 @@ function readPaint(value: unknown): string | undefined {
   return undefined;
 }
 
+function readRadius(value: unknown, width?: number, height?: number): number | undefined {
+  if (typeof value !== "number" || !Number.isFinite(value) || value <= 0) return undefined;
+  const cap = width && height ? Math.min(width, height) / 2 : value;
+  return Math.min(value, cap);
+}
+
 function readMarks(value: unknown): Mark[] {
   if (!Array.isArray(value)) return [];
   const ids = new Set<string>(SYMBOLS.map((item) => item.id));
@@ -2598,7 +2804,7 @@ function readMarks(value: unknown): Mark[] {
     if (typeof mark.x !== "number" || typeof mark.y !== "number") continue;
     const width = typeof mark.width === "number" && mark.width > 0 ? mark.width : undefined;
     const height = typeof mark.height === "number" && mark.height > 0 ? mark.height : undefined;
-    const shape = mark.shape === "text" || mark.shape === "rectangle" || mark.shape === "ellipse" ? mark.shape : undefined;
+    const shape = mark.shape === "text" || mark.shape === "rectangle" || mark.shape === "ellipse" || mark.shape === "line" ? mark.shape : undefined;
     const artwork = typeof mark.artwork === "string" && ART_BY_ID[mark.artwork] ? mark.artwork : undefined;
     const turn = readTurn(mark.turn);
     const align = mark.align === "left" || mark.align === "right" ? mark.align : undefined;
@@ -2606,7 +2812,13 @@ function readMarks(value: unknown): Mark[] {
     const fill = readPaint(mark.fill);
     const border = readPaint(mark.border);
     const weight = typeof mark.weight === "number" && mark.weight >= 0 && mark.weight <= 8 ? mark.weight : undefined;
+    const radius = readRadius(mark.radius, width, height);
     const runs = readRuns(mark.runs);
+    const leading = typeof mark.leading === "number" && Number.isFinite(mark.leading) ? clampLeading(mark.leading) : undefined;
+    const tracking = typeof mark.tracking === "number" && Number.isFinite(mark.tracking) ? clampTracking(mark.tracking) : undefined;
+    const face = mark.face === "serif" || mark.face === "mono" ? mark.face : undefined;
+    const dash = mark.dash === "7 4" || mark.dash === "5 4" || mark.dash === "2 3" ? mark.dash : undefined;
+    const arrow = mark.arrow === "end" || mark.arrow === "start" || mark.arrow === "both" ? mark.arrow : undefined;
     marks.push({
       id: mark.id,
       name: mark.name,
@@ -2623,10 +2835,16 @@ function readMarks(value: unknown): Mark[] {
       ...(align ? { align } : {}),
       ...(mark.bold === true ? { bold: true } : {}),
       ...(typeof mark.font === "number" && mark.font > 0 ? { font: clampFont(mark.font) } : {}),
+      ...(leading !== undefined && leading !== 1.25 ? { leading } : {}),
+      ...(tracking ? { tracking } : {}),
+      ...(face ? { face } : {}),
       ...(runs ? { runs } : {}),
       ...(fill ? { fill } : {}),
       ...(border && border !== "none" ? { border } : {}),
       ...(weight !== undefined && weight !== 1 ? { weight } : {}),
+      ...(radius ? { radius } : {}),
+      ...(dash ? { dash } : {}),
+      ...(arrow ? { arrow } : {}),
     });
   }
   return marks;

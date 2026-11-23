@@ -39,12 +39,12 @@ describe("MIFA folders and versions", () => {
     expect(melfi.marks?.some((mark) => mark.name === "NOLA")).toBe(true);
     expect(melfi.marks?.some((mark) => mark.name === "SIT WAREHOUSE (MAF + MEP)")).toBe(true);
     expect(melfi.fixed?.["mark-1nh6ba"]).toBe(true);
-    expect(melfi.marks).toHaveLength(84);
+    expect(melfi.marks).toHaveLength(327);
     const stale = publishedLibrary();
     const previous = stale.folders[1].mifas[1];
     previous.document = { ...previous.document, marks: previous.document.marks?.slice(0, 2) };
     const refreshed = applyShippedUpdates(stale, {});
-    expect(refreshed.archive.folders[1].mifas[1].document.marks).toHaveLength(84);
+    expect(refreshed.archive.folders[1].mifas[1].document.marks).toHaveLength(327);
     const kept = applyShippedUpdates(refreshed.archive, refreshed.seen);
     kept.archive.folders[1].mifas[1].document.marks = kept.archive.folders[1].mifas[1].document.marks?.slice(0, 3);
     const leftAlone = applyShippedUpdates(kept.archive, kept.seen);
