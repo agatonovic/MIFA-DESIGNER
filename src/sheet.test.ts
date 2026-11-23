@@ -112,6 +112,49 @@ describe("MIFA sheet built from the flow register", () => {
     expect(line?.flowIds.sort()).toEqual(["f-lv", "f-sb"]);
   });
 
+  it("leaves a gap between every symbol", () => {
+    const hit = sheet.nodes.find((node, index) =>
+      sheet.nodes.some(
+        (other, otherIndex) =>
+          otherIndex > index &&
+          node.x < other.x + other.width &&
+          node.x + node.width > other.x &&
+          node.y < other.y + other.height &&
+          node.y + node.height > other.y,
+      ),
+    );
+    expect(hit).toBeUndefined();
+  });
+
+  it("opens a second dock when one flow changes number, and reconnects that flow", () => {
+    const laid = buildSheet({
+      ...doc,
+      flows: doc.flows.map((flow) => (flow.id === "f-lv" ? { ...flow, dock: "3" } : flow)),
+    });
+    const docks = laid.nodes.filter((node) => node.kind === "dock").map((node) => node.label).sort();
+    expect(docks).toEqual(["Dock 1", "Dock 3"]);
+    const dock = laid.nodes.find((node) => node.label === "Dock 3")!;
+    const supplier = laid.nodes.find((node) => node.kind === "supplier")!;
+    const warehouse = laid.nodes.find((node) => node.kind === "warehouse" && node.flowIds.includes("f-lv"))!;
+    const line = laid.nodes.find((node) => node.kind === "line")!;
+    expect(laid.edges.some((edge) => edge.from === supplier.id && edge.to === dock.id && edge.kind === "material")).toBe(true);
+    expect(laid.edges.some((edge) => edge.from === dock.id && edge.to === warehouse.id && edge.kind === "material")).toBe(true);
+    expect(supplier.x).toBeLessThan(dock.x);
+    expect(dock.x).toBeLessThan(warehouse.x);
+    expect(warehouse.x).toBeLessThan(line.x);
+    const crowded = laid.nodes.some((node, index) =>
+      laid.nodes.some(
+        (other, otherIndex) =>
+          otherIndex > index &&
+          node.x < other.x + other.width &&
+          node.x + node.width > other.x &&
+          node.y < other.y + other.height &&
+          node.y + node.height > other.y,
+      ),
+    );
+    expect(crowded).toBe(false);
+  });
+
   it("names the register column a symbol or a line comes from", () => {
     expect(fieldForNode("dock")).toBe("dock");
     expect(fieldForNode("kitting")).toBe("kitNumber");

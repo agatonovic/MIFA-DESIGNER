@@ -1748,6 +1748,7 @@ export function MifaDesigner() {
             symbol={node.symbol}
             width={node.width}
             height={node.height}
+            label={node.label}
             pose={doc.poses?.[node.id]}
             color={doc.poses?.[node.id]?.color}
             selected={selectedNodeId === node.id || group.includes(node.id)}

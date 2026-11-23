@@ -1231,37 +1231,87 @@ export function buildSheet(doc: MifaDocument): Sheet {
   }
 
   const itNodes = [...nodes.values()].filter((node) => node.kind === "it");
-  const top = 132 + Math.max(0, itNodes.length - 1) * 84;
   const placed = new Map<string, { x: number; y: number; width: number; height: number }>();
-  const byColumn = new Map<number, DraftNode[]>();
-  for (const node of nodes.values()) {
-    if (node.kind === "it") continue;
-    const column = COLUMN[node.kind];
-    byColumn.set(column, [...(byColumn.get(column) ?? []), node]);
+  const GAP = 28;
+  let itBottom = 20;
+  let itX = 56;
+  for (const node of itNodes) {
+    const size = boxSize(doc, node.id, "it");
+    const saved = savedPlace(doc, node.id);
+    const x = saved?.x ?? itX;
+    const y = saved?.y ?? 28;
+    placed.set(node.id, { x, y, width: size.width, height: size.height });
+    if (!saved) itX = x + size.width + GAP;
+    itBottom = Math.max(itBottom, y + size.height);
   }
+  const top = itBottom + 32;
 
-  for (const [column, group] of byColumn) {
-    const sorted = [...group]
-      .filter((node) => node.kind !== "line" && node.kind !== "empties" && node.kind !== "emptiesDock")
-      .sort((a, b) => {
-      const lane = Math.min(...a.lanes) - Math.min(...b.lanes);
-      if (lane !== 0) return lane;
-      if (a.kind !== b.kind) return a.kind === "kitting" ? -1 : 1;
-      return a.label.localeCompare(b.label);
-    });
-    const cursor = [top, top + 280];
-    for (const node of sorted) {
-      const size = boxSize(doc, node.id, KIND_SYMBOL[node.kind]);
-      const shared = node.lanes.has(0) && node.lanes.has(1);
-      let y = shared ? top + 120 : cursor[Math.min(...node.lanes) >= 1 ? 1 : 0];
-      if (!shared) {
-        const band = Math.min(...node.lanes) >= 1 ? 1 : 0;
-        cursor[band] = y + size.height + 36;
+  const flowNodes = [...nodes.values()].filter(
+    (node) => node.kind !== "it" && node.kind !== "line" && node.kind !== "empties" && node.kind !== "emptiesDock",
+  );
+  const bandOf = (node: DraftNode): "sb" | "shared" | "lv" => {
+    const sb = node.lanes.has(0);
+    const lv = node.lanes.has(1);
+    if (sb && lv) return "shared";
+    if (lv) return "lv";
+    return "sb";
+  };
+  const bands = ["sb", "shared", "lv"] as const;
+  const columns = [0, 1, 2, 3, 4].filter((column) => flowNodes.some((node) => COLUMN[node.kind] === column));
+  const columnX = new Map<number, number>();
+  let cursorX = 56;
+  for (const column of columns) {
+    columnX.set(column, cursorX);
+    const width = Math.max(
+      ...flowNodes.filter((node) => COLUMN[node.kind] === column).map((node) => boxSize(doc, node.id, KIND_SYMBOL[node.kind]).width),
+    );
+    cursorX += width + 64;
+  }
+  const bandHeight: Record<(typeof bands)[number], number> = { sb: 0, shared: 0, lv: 0 };
+  for (const column of columns) {
+    for (const name of bands) {
+      const group = flowNodes.filter((node) => COLUMN[node.kind] === column && bandOf(node) === name && !savedPlace(doc, node.id));
+      if (!group.length) continue;
+      const height = group.reduce((sum, node, index) => sum + boxSize(doc, node.id, KIND_SYMBOL[node.kind]).height + (index ? GAP : 0), 0);
+      bandHeight[name] = Math.max(bandHeight[name], height);
+    }
+  }
+  let bandY = top;
+  const bandTop: Record<(typeof bands)[number], number> = { sb: top, shared: top, lv: top };
+  for (const name of bands) {
+    bandTop[name] = bandY;
+    if (bandHeight[name] > 0) bandY += bandHeight[name] + 56;
+  }
+  const rank: Partial<Record<NodeKind, number>> = { kitting: 0, sequencing: 1 };
+  const byKind = (a: DraftNode, b: DraftNode) => (rank[a.kind] ?? 2) - (rank[b.kind] ?? 2) || a.label.localeCompare(b.label);
+  const clearY = (x: number, y: number, width: number, height: number) => {
+    let next = y;
+    for (let guard = 0; guard < 24; guard += 1) {
+      const hit = [...placed.values()].find(
+        (other) => x < other.x + other.width + 16 && x + width + 16 > other.x && next < other.y + other.height + 16 && next + height + 16 > other.y,
+      );
+      if (!hit) return next;
+      next = hit.y + hit.height + GAP;
+    }
+    return next;
+  };
+  for (const node of flowNodes) {
+    const saved = savedPlace(doc, node.id);
+    if (!saved) continue;
+    const size = boxSize(doc, node.id, KIND_SYMBOL[node.kind]);
+    placed.set(node.id, { x: saved.x, y: saved.y, width: size.width, height: size.height });
+  }
+  for (const column of columns) {
+    for (const name of bands) {
+      const group = flowNodes.filter((node) => COLUMN[node.kind] === column && bandOf(node) === name && !savedPlace(doc, node.id)).sort(byKind);
+      let y = bandTop[name];
+      for (const node of group) {
+        const size = boxSize(doc, node.id, KIND_SYMBOL[node.kind]);
+        const x = columnX.get(column) ?? 56;
+        const clear = clearY(x, y, size.width, size.height);
+        placed.set(node.id, { x, y: clear, width: size.width, height: size.height });
+        y = clear + size.height + GAP;
       }
-      const override = savedPlace(doc, node.id);
-      const x = override?.x ?? 56 + column * 220;
-      if (override) y = override.y;
-      placed.set(node.id, { x, y, width: size.width, height: size.height });
     }
   }
 
@@ -1311,17 +1361,6 @@ export function buildSheet(doc: MifaDocument): Sheet {
     });
     returnX -= 48;
   }
-
-  itNodes.forEach((node, index) => {
-    const size = boxSize(doc, node.id, "it");
-    const override = savedPlace(doc, node.id);
-    placed.set(node.id, {
-      x: override?.x ?? 56 + COLUMN.it * 210,
-      y: override?.y ?? 28 + index * (size.height + 12),
-      width: size.width,
-      height: size.height,
-    });
-  });
 
   const sheetNodes: SheetNode[] = [...nodes.values()].map((node) => {
     const box = placed.get(node.id)!;

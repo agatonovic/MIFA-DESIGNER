@@ -5821,6 +5821,101 @@ const PUBLISHED_ARCHIVE = {
           "versions": []
         }
       ]
+    },
+    {
+      "id": "folder-sample",
+      "name": "Sample",
+      "mifas": [
+        {
+          "id": "mifa-table-layout",
+          "document": {
+            "project": {
+              "name": "Table layout",
+              "plant": "Sample",
+              "shop": "Inbound",
+              "scenario": "Current",
+              "rate": "",
+              "shifts": "",
+              "perDay": "",
+              "diversity": "",
+              "updated": ""
+            },
+            "flows": [
+              {
+                "id": "f-sample-sb",
+                "flowNumber": "1",
+                "building": "Inbound",
+                "packaging": "SB",
+                "supplier": "Boxes",
+                "direct": false,
+                "dock": "1",
+                "transportTruck": "Truck",
+                "unloadingBuffer": false,
+                "bufferNumber": "",
+                "transportToWarehouse": "Forklift",
+                "warehouse": "1",
+                "kitting": false,
+                "kitNumber": "",
+                "transportToKitting": "",
+                "sequencing": true,
+                "sequencingNumber": "1",
+                "transportToSequencing": "Forklift",
+                "transportKitToLine": "",
+                "transportSeqToLine": "Tugger",
+                "productionLine": "Assembly",
+                "emptiesFromLine": "Tugger",
+                "emptiesFromSequencing": "",
+                "emptiesFromKitting": "",
+                "emptiesStore": "1",
+                "emptiesDock": "",
+                "trigger": "Call box",
+                "system": "WMS"
+              },
+              {
+                "id": "f-sample-lv",
+                "flowNumber": "2",
+                "building": "Inbound",
+                "packaging": "LV",
+                "supplier": "Containers",
+                "direct": false,
+                "dock": "1",
+                "transportTruck": "Truck",
+                "unloadingBuffer": false,
+                "bufferNumber": "",
+                "transportToWarehouse": "Forklift",
+                "warehouse": "1",
+                "kitting": true,
+                "kitNumber": "1",
+                "transportToKitting": "Forklift",
+                "sequencing": false,
+                "sequencingNumber": "",
+                "transportToSequencing": "",
+                "transportKitToLine": "Tugger",
+                "transportSeqToLine": "",
+                "productionLine": "Assembly",
+                "emptiesFromLine": "Tugger",
+                "emptiesFromSequencing": "",
+                "emptiesFromKitting": "",
+                "emptiesStore": "2",
+                "emptiesDock": "3",
+                "trigger": "Kanban",
+                "system": "WMS"
+              }
+            ],
+            "positions": {},
+            "glyphs": {},
+            "marks": [],
+            "sizes": {},
+            "bends": {},
+            "strokes": {},
+            "links": [],
+            "stack": { "back": [], "front": [] },
+            "icons": {},
+            "poses": {}
+          },
+          "versions": []
+        }
+      ]
     }
   ],
   "openFolderId": "folder-2dnuot",
@@ -5836,6 +5931,7 @@ export function publishedLibrary(): Archive {
 /** Bump a sheet when the copy already saved in a browser should be replaced once. */
 const SHIPPED_REVISION: Record<string, number> = {
   "mifa-ga-melfi": 6,
+  "mifa-table-layout": 1,
 };
 
 export const SHIPPED_KEY = "mifa.shipped.v1";
