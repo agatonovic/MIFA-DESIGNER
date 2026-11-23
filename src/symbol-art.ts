@@ -5007,7 +5007,7 @@ export function artBox(art: SymbolArt) {
 }
 
 /** The size a transport picture has on a line. A forklift stays the same size when its load changes. */
-export function iconArtBox(art: SymbolArt) {
+export function iconArtBox(art: SymbolArt): { width: number; height: number } {
   const bounds = artBounds(art);
   if (art.id === "material-cart-train-empty") {
     const reference = ART_BY_ID["material-cart-train-lv-full"];
