@@ -67,6 +67,7 @@ import {
   resizeMembers,
   pasteOrigin,
   pasteShift,
+  replacedMark,
   unionBox,
   scaledBox,
   scaledSymbol,
@@ -254,6 +255,7 @@ export function MifaDesigner() {
   const [shareOpen, setShareOpen] = useState(false);
   const [shareLock, setShareLock] = useState(false);
   const [libraryOpen, setLibraryOpen] = useState(false);
+  const [replaceId, setReplaceId] = useState<string | null>(null);
   const [layersOpen, setLayersOpen] = useState(false);
   const [layerFolded, setLayerFolded] = useState<Record<string, boolean>>({});
   const [laneFolded, setLaneFolded] = useState<Record<string, boolean>>({});
@@ -588,6 +590,7 @@ export function MifaDesigner() {
     setMenu(null);
     setDropAt(null);
     setLibraryOpen(false);
+    setReplaceId(null);
     setLayersOpen(false);
     setLinkFrom(null);
     setBinding(null);
@@ -1131,6 +1134,37 @@ export function MifaDesigner() {
     setGroup([placed.nodeId]);
     setSelectedEdgeId(null);
     if (item?.stamp) setStamp(item.stamp);
+    setArmed(null);
+    setTool("select");
+  }
+
+  function canReplace(id: string | null) {
+    if (!id) return false;
+    const mark = marks.find((item) => item.id === id);
+    if (mark) return Boolean(mark.artwork) || !mark.shape;
+    return sheet.nodes.some((node) => node.id === id);
+  }
+
+  function replaceSymbol(id: string, item: LibraryItem) {
+    if (!item.artwork) return;
+    const artwork = item.artwork;
+    const size = chosenSize(item);
+    commit((current) => {
+      const mark = (current.marks ?? []).find((entry) => entry.id === id);
+      if (mark) {
+        const next = replacedMark(mark, item.name, artwork, size);
+        next.x = snap(next.x);
+        next.y = snap(next.y);
+        return { ...current, marks: (current.marks ?? []).map((entry) => (entry.id === id ? next : entry)) };
+      }
+      if (!buildSheet(current).nodes.some((node) => node.id === id)) return current;
+      return { ...current, faces: { ...current.faces, [id]: artwork } };
+    });
+    setSelectedNodeId(id);
+    setGroup([id]);
+    setSelectedEdgeId(null);
+    setReplaceId(null);
+    setLibraryOpen(false);
     setArmed(null);
     setTool("select");
   }
@@ -1744,16 +1778,28 @@ export function MifaDesigner() {
             setPortHover((current) => (current === node.id ? null : current));
           }}
         >
-          <SymbolShape
-            symbol={node.symbol}
-            width={node.width}
-            height={node.height}
-            label={node.label}
-            pose={doc.poses?.[node.id]}
-            color={doc.poses?.[node.id]?.color}
-            selected={selectedNodeId === node.id || group.includes(node.id)}
-            armed={linkFrom?.id === node.id && selectedNodeId !== node.id}
-          />
+          {doc.faces?.[node.id] ? (
+            <SwappedSymbol
+              artwork={doc.faces[node.id]}
+              width={node.width}
+              height={node.height}
+              label={node.label}
+              pose={doc.poses?.[node.id]}
+              color={doc.poses?.[node.id]?.color}
+              selected={selectedNodeId === node.id || group.includes(node.id)}
+            />
+          ) : (
+            <SymbolShape
+              symbol={node.symbol}
+              width={node.width}
+              height={node.height}
+              label={node.label}
+              pose={doc.poses?.[node.id]}
+              color={doc.poses?.[node.id]?.color}
+              selected={selectedNodeId === node.id || group.includes(node.id)}
+              armed={linkFrom?.id === node.id && selectedNodeId !== node.id}
+            />
+          )}
         </div>
       );
     }
@@ -2231,16 +2277,19 @@ export function MifaDesigner() {
             setArmed(null);
             setMenu(null);
             setDropAt(null);
+            setReplaceId(null);
             setLibraryOpen(false);
             setLayersOpen(false);
           }}
           onSymbols={() => {
             setDropAt(null);
+            setReplaceId(null);
             setLayersOpen(false);
             setLibraryOpen((open) => !open);
           }}
           onLayers={() => {
             setDropAt(null);
+            setReplaceId(null);
             setLibraryOpen(false);
             setLayersOpen((open) => !open);
           }}
@@ -2249,6 +2298,7 @@ export function MifaDesigner() {
             setLinkFrom(null);
             setArmed(null);
             setDropAt(null);
+            setReplaceId(null);
             setLibraryOpen(false);
           }}
         />
@@ -2282,12 +2332,18 @@ export function MifaDesigner() {
       {libraryOpen && mode === "design" ? (
         <div className="absolute top-0 bottom-0 left-[4.75rem] z-40 w-[680px] border-r border-[#d0d7de] bg-white shadow-lg">
           <SymbolLibrary
+            heading={replaceId ? "Replace symbol" : "Symbols"}
             armedId={armed?.id ?? null}
             onClose={() => {
               setDropAt(null);
+              setReplaceId(null);
               setLibraryOpen(false);
             }}
             onPick={(item) => {
+              if (replaceId) {
+                replaceSymbol(replaceId, item);
+                return;
+              }
               const at = dropAt;
               setDropAt(null);
               setLibraryOpen(false);
@@ -2298,6 +2354,10 @@ export function MifaDesigner() {
               chooseLibrary(item);
             }}
             onDrop={(item, client) => {
+              if (replaceId) {
+                replaceSymbol(replaceId, item);
+                return;
+              }
               const viewport = viewportRef.current;
               const hit = document.elementFromPoint(client.clientX, client.clientY);
               if (!viewport || !hit || !viewport.contains(hit)) return;
@@ -3098,6 +3158,23 @@ export function MifaDesigner() {
           ) : null}
           {!menu.edgeId && menu.id && linkFrom && linkFrom.id !== menu.id ? <MenuItem label="Connect the line here" onClick={() => { const id = menu.id; setMenu(null); if (id) finishLink(linkFrom.id, id); }} /> : null}
           {!menu.edgeId && menu.id ? <MenuItem label="Draw a line" onClick={() => { const id = menu.id; setMenu(null); if (!id) return; setLinkFrom({ id }); setSelectedNodeId(id); setGroup([id]); setSelectedEdgeId(null); setTool("select"); }} /> : null}
+          {!menu.edgeId && canReplace(menu.id) ? (
+            <MenuItem
+              label="Replace symbol"
+              onClick={() => {
+                const id = menu.id;
+                setMenu(null);
+                if (!id) return;
+                setReplaceId(id);
+                setDropAt(null);
+                setArmed(null);
+                setLinkFrom(null);
+                setLayersOpen(false);
+                setLibraryOpen(true);
+                setTool("select");
+              }}
+            />
+          ) : null}
           {!menu.edgeId && menu.id ? <MenuItem label="Copy" onClick={() => actions.current.copy()} /> : null}
           {!menu.edgeId && menu.id ? (
             <MenuItem
@@ -3592,11 +3669,13 @@ function artLibraryItem(art: SymbolArt): LibraryItem {
 }
 
 function SymbolLibrary({
+  heading = "Symbols",
   armedId,
   onPick,
   onDrop,
   onClose,
 }: {
+  heading?: string;
   armedId: string | null;
   onPick: (item: LibraryItem) => void;
   onDrop: (item: LibraryItem, client: { clientX: number; clientY: number }) => void;
@@ -3646,7 +3725,7 @@ function SymbolLibrary({
   return (
     <div className="flex h-full flex-col bg-white">
       <div className="flex items-center justify-between border-b border-[#d0d7de] px-3 py-2">
-        <span className="text-sm font-medium">Symbols</span>
+        <span className="text-sm font-medium">{heading}</span>
         <Tip label="Close symbols">
           <button type="button" aria-label="Close symbols" className="flex size-7 items-center justify-center rounded-md hover:bg-[#e8eaed]" onClick={onClose}>
             <X className="size-4" />
@@ -3715,6 +3794,43 @@ function SymbolLibrary({
             document.body,
           )
         : null}
+    </div>
+  );
+}
+
+function SwappedSymbol({
+  artwork,
+  width,
+  height,
+  label,
+  pose,
+  color,
+  selected,
+}: {
+  artwork: string;
+  width: number;
+  height: number;
+  label: string;
+  pose?: { flip?: boolean; turn?: QuarterTurn };
+  color?: string;
+  selected: boolean;
+}) {
+  const pattern = linePattern(artwork);
+  const art = ART_BY_ID[artwork];
+  const body = Math.max(8, label ? height - 22 : height);
+  const fit = art ? fittedArt(art, width, body) : { width, height: body };
+  return (
+    <div className="flex h-full w-full flex-col">
+      <div className="flex min-h-0 flex-1 items-center justify-center">
+        <Posed width={fit.width} height={fit.height} pose={pose}>
+          {pattern ? (
+            <ProductionLineArt width={Math.min(28, fit.width)} height={fit.height} pattern={pattern} frame={selected} ink={color} />
+          ) : art ? (
+            <VectorArt art={art} width={fit.width} height={fit.height} selected={selected} ink={color} />
+          ) : null}
+        </Posed>
+      </div>
+      {label ? <span className="truncate text-center text-[11px] leading-[22px] text-[#202124]">{label}</span> : null}
     </div>
   );
 }

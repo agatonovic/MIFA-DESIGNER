@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { connectSymbols, linkNodes, omitSymbols, placeSymbol } from "./canvas";
-import { addLineCorner, arrange, arrowOnScreen, arrowSeat, arrowTowardScreen, cornerArrowHeads, bendFromCorner, bendFromMove, bindFlowLine, bindFlowSymbol, bindTarget, blankFlow, buildSheet, canonicalizeSequencers, centerPortsOnMove, dragLineCorner, edgeRoute, routeBetweenSides, routeToward, pinOpenRoutes, emptyDocument, exampleDocument, fieldForConnection, fieldForNode, boxForPercent, clampFont, flowStory, lockToCenter, movePlaced, nestHosts, nextQuarter, paintLayers, orderedIds, containerOf, lineMarkBox, marqueeHits, setLayerLock, symbolPercent, parseMifaDocument, pathForFlows, previewPath, quarterBox, removeLineCorner, placeTextFrame, rangeBold, resizeBox, resizeMembers, resizeSheet, runsText, scaleTextRange, styleTextRange, textFrameSize, textRuns, scaledBox, pasteOrigin, pasteShift, straightMove, unionBox, scaledSymbol, seatLineIcon, slideLineEnd, straightenConnection, strokeAround, unlockNodes, type SheetNode } from "./document";
+import { addLineCorner, arrange, arrowOnScreen, arrowSeat, arrowTowardScreen, cornerArrowHeads, bendFromCorner, bendFromMove, bindFlowLine, bindFlowSymbol, bindTarget, blankFlow, buildSheet, canonicalizeSequencers, centerPortsOnMove, dragLineCorner, edgeRoute, routeBetweenSides, routeToward, pinOpenRoutes, emptyDocument, exampleDocument, fieldForConnection, fieldForNode, boxForPercent, clampFont, flowStory, lockToCenter, movePlaced, nestHosts, nextQuarter, paintLayers, orderedIds, containerOf, lineMarkBox, marqueeHits, setLayerLock, symbolPercent, parseMifaDocument, replacedMark, pathForFlows, previewPath, quarterBox, removeLineCorner, placeTextFrame, rangeBold, resizeBox, resizeMembers, resizeSheet, runsText, scaleTextRange, styleTextRange, textFrameSize, textRuns, scaledBox, pasteOrigin, pasteShift, straightMove, unionBox, scaledSymbol, seatLineIcon, slideLineEnd, straightenConnection, strokeAround, unlockNodes, type SheetNode } from "./document";
 import { documentToWorkbook, workbookToDocument } from "./excel";
 import { ART_BY_ID, SYMBOL_ART, artBounds, artBox, forkliftWheel, iconArtBox, transportArtwork } from "./symbol-art";
 import { BATCH_COLORS, carriedCellStroke, productionLineMetrics, SEQUENCE_COLORS } from "./symbol-shape";
@@ -331,6 +331,28 @@ describe("MIFA sheet built from the flow register", () => {
     };
     expect(workbookToDocument(documentToWorkbook(withArt)).marks?.[0].artwork).toBe("process-supplier");
     expect(parseMifaDocument(JSON.parse(JSON.stringify(withArt)))?.marks?.[0].artwork).toBe("process-supplier");
+  });
+
+  it("replaces a symbol in place and keeps a swapped register drawing", () => {
+    const mark = {
+      id: "mark-1",
+      name: "Truck",
+      symbol: "rectangle" as const,
+      artwork: "materials-truck-transfer",
+      x: 100,
+      y: 200,
+      width: 80,
+      height: 28,
+      flip: true as const,
+      shape: "text" as const,
+    };
+    const next = replacedMark(mark, "Supplier", "process-supplier", { width: 40, height: 20 });
+    expect(next).toMatchObject({ id: "mark-1", name: "Supplier", artwork: "process-supplier", flip: true, width: 40, height: 20 });
+    expect(next.shape).toBeUndefined();
+    expect(next.x + (next.width ?? 0) / 2).toBe(140);
+    expect(next.y + (next.height ?? 0) / 2).toBe(214);
+    const saved = parseMifaDocument({ ...exampleDocument(), faces: { "dock:1": "process-supplier", dock: "missing-art" } });
+    expect(saved?.faces).toEqual({ "dock:1": "process-supplier" });
   });
 
   it("turns a transport word into its symbol and keeps a moved icon", () => {

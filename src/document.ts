@@ -204,6 +204,8 @@ export type MifaDocument = {
   icons?: Record<string, LineIcon>;
   /** Flip, rotation, and ink color for symbols that come from the register. */
   poses?: Record<string, { flip?: boolean; turn?: QuarterTurn; color?: string }>;
+  /** Library drawing shown in place of a register symbol, keyed by that symbol's id. */
+  faces?: Record<string, string>;
   /** Symbols held at the layout center until they are unlocked. */
   locks?: Record<string, true>;
   /** Held where they are. A locked layer does not move until it is unlocked. */
@@ -2614,6 +2616,7 @@ export function canonicalizeSequencers(doc: MifaDocument): MifaDocument {
   const strokes = remap(doc.strokes);
   const icons = remap(doc.icons);
   const poses = remap(doc.poses);
+  const faces = remap(doc.faces);
   const locks = remap(doc.locks);
   const fixed = remap(doc.fixed);
   const links = doc.links?.map((link) => {
@@ -2634,6 +2637,7 @@ export function canonicalizeSequencers(doc: MifaDocument): MifaDocument {
     strokes === doc.strokes &&
     icons === doc.icons &&
     poses === doc.poses &&
+    faces === doc.faces &&
     locks === doc.locks &&
     fixed === doc.fixed &&
     !linksChanged &&
@@ -2650,11 +2654,31 @@ export function canonicalizeSequencers(doc: MifaDocument): MifaDocument {
     ...(strokes ? { strokes } : {}),
     ...(icons ? { icons } : {}),
     ...(poses ? { poses } : {}),
+    ...(faces ? { faces } : {}),
     ...(locks ? { locks } : {}),
     ...(fixed ? { fixed } : {}),
     ...(links ? { links } : {}),
     ...(stack ? { stack } : {}),
     ...(doc.canvas ? { canvas: doc.canvas } : {}),
+  };
+}
+
+/** Swap the drawing, keep the same center, and keep a mirror, turn, or ink already set on it. */
+export function replacedMark(mark: Mark, name: string, artwork: string, size: BoxSize): Mark {
+  const width = mark.width ?? size.width;
+  const height = mark.height ?? size.height;
+  return {
+    id: mark.id,
+    name,
+    symbol: "rectangle",
+    artwork,
+    x: mark.x + (width - size.width) / 2,
+    y: mark.y + (height - size.height) / 2,
+    width: size.width,
+    height: size.height,
+    ...(mark.flip ? { flip: true } : {}),
+    ...(mark.turn ? { turn: mark.turn } : {}),
+    ...(mark.color ? { color: mark.color } : {}),
   };
 }
 
@@ -2686,6 +2710,7 @@ export function parseMifaDocument(value: unknown): MifaDocument | null {
     stack: readStack(doc.stack),
     icons: readIcons(doc.icons),
     poses: readPoses(doc.poses),
+    ...(readFaces(doc.faces) ? { faces: readFaces(doc.faces) } : {}),
     locks: readLocks(doc.locks),
     fixed: readLocks(doc.fixed),
     ...(readCanvas(doc.canvas) ? { canvas: readCanvas(doc.canvas) } : {}),
@@ -2710,6 +2735,17 @@ function readIcons(value: unknown): MifaDocument["icons"] {
     icons[id] = { x: box.x, y: box.y, width: box.width, height: box.height, ...(box.flip === true ? { flip: true } : {}), ...(turn ? { turn } : {}), ...(color && color !== "none" && color !== "#202124" ? { color } : {}), ...(box.placed === false ? { placed: false } : {}), ...(box.placed === true ? { placed: true } : {}) };
   }
   return icons;
+}
+
+function readFaces(value: unknown): MifaDocument["faces"] {
+  if (!value || typeof value !== "object") return undefined;
+  const faces: Record<string, string> = {};
+  for (const [id, artwork] of Object.entries(value)) {
+    if (typeof artwork !== "string") continue;
+    if (!ART_BY_ID[artwork] && artwork !== "process-production-line-in-batches" && artwork !== "process-production-line-in-sequences") continue;
+    faces[id] = artwork;
+  }
+  return Object.keys(faces).length ? faces : undefined;
 }
 
 function readLocks(value: unknown): MifaDocument["locks"] {
