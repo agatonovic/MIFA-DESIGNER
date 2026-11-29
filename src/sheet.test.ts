@@ -321,7 +321,7 @@ describe("MIFA sheet built from the flow register", () => {
 
   it("keeps a traced symbol drawing with the mark", () => {
     const folders = SYMBOL_ART.reduce<Record<string, number>>((counts, art) => ({ ...counts, [art.folder]: (counts[art.folder] ?? 0) + 1 }), {});
-    expect(folders).toEqual({ Process: 11, Inventories: 26, Material: 56, Information: 13, SPECIFICS: 8, SPECIF_DESIGN: 12 });
+    expect(folders).toEqual({ Process: 11, Inventories: 26, Material: 62, Information: 13, SPECIFICS: 8, SPECIF_DESIGN: 12 });
     expect(SYMBOL_ART.every((art) => art.paths.length > 0 || (art.images?.length ?? 0) > 0)).toBe(true);
     expect(SYMBOL_ART.some((art) => art.folder.includes("/"))).toBe(false);
     const withArt = {
@@ -357,6 +357,10 @@ describe("MIFA sheet built from the flow register", () => {
 
   it("turns a transport word into its symbol and keeps a moved icon", () => {
     expect(transportArtwork("Truck")?.id).toBe("materials-truck-transfer");
+    expect(transportArtwork("Truck large volume full")?.id).toBe("materials-truck-lv-full");
+    expect(transportArtwork("Truck large volume empty")?.id).toBe("materials-truck-lv-empty");
+    expect(transportArtwork("Truck small boxes")?.id).toBe("materials-truck-sb-full");
+    expect(transportArtwork("Truck mixed empty")?.id).toBe("materials-truck-mixed-empty");
     expect(transportArtwork("FORKLIFT")?.id).toBe("materials-forklift-transfer");
     expect(transportArtwork("Tugger")?.id).toBe("materials-tugger-train-transfer-shelf-carts");
     expect(transportArtwork("Kanban")).toBeUndefined();
@@ -385,6 +389,39 @@ describe("MIFA sheet built from the flow register", () => {
     const truck = artBox(ART_BY_ID["materials-truck-transfer"]);
     expect(Math.max(truck.width, truck.height)).toBe(132);
     expect(artBox(ART_BY_ID["materials-forklift-sb-full"]).width).toBeGreaterThan(plain.width);
+  });
+
+  it("draws a large container bigger than a small box when the forklifts match", () => {
+    const cell = (id: string, fill: string) => {
+      const art = ART_BY_ID[id];
+      const wheel = forkliftWheel(art) ?? 1;
+      const path = art.paths.find((item) => item.fill === fill);
+      const nums = path?.d.match(/-?\d+(?:\.\d+)?/g)?.map(Number) ?? [];
+      const xs = nums.filter((_, index) => index % 2 === 0);
+      const ys = nums.filter((_, index) => index % 2 === 1);
+      return { width: (Math.max(...xs) - Math.min(...xs)) / wheel, height: (Math.max(...ys) - Math.min(...ys)) / wheel };
+    };
+    const small = cell("materials-forklift-sb-full", "#00ff00");
+    const large = cell("material-big-container-delivered-by-forklift-full", "#00b0f0");
+    const largeEmpty = cell("material-big-container-delivered-by-forklift-empty", "#ffffff");
+    expect(large.width).toBeGreaterThan(small.width * 3);
+    expect(large.height).toBeGreaterThan(small.height * 3);
+    expect(Math.abs(largeEmpty.width - large.width)).toBeLessThan(0.05);
+    expect(Math.abs(largeEmpty.height - large.height)).toBeLessThan(0.05);
+    const truck = ART_BY_ID["materials-truck-mixed-full"];
+    const truckSmall = truck.paths.find((item) => item.fill === "#00ff00");
+    const truckLarge = truck.paths.find((item) => item.fill === "#00b0f0");
+    const span = (d: string) => {
+      const nums = d.match(/-?\d+(?:\.\d+)?/g)?.map(Number) ?? [];
+      const xs = nums.filter((_, index) => index % 2 === 0);
+      const ys = nums.filter((_, index) => index % 2 === 1);
+      return { width: Math.max(...xs) - Math.min(...xs), height: Math.max(...ys) - Math.min(...ys) };
+    };
+    const smallBox = span(truckSmall!.d);
+    const largeBox = span(truckLarge!.d);
+    expect(largeBox.width).toBeGreaterThan(smallBox.width * 3);
+    expect(largeBox.height).toBeGreaterThan(smallBox.height * 3);
+    expect(carriedCellStroke(ART_BY_ID["materials-truck-sb-full"])).toBeNull();
   });
 
   it("seats a transport icon on the straight run and keeps the stroke out of it", () => {

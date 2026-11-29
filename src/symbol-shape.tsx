@@ -189,7 +189,7 @@ function cellOf(art: SymbolArt, path: ArtPath): Cell | null {
 
 /** The repeated green cells, plus white cells of that same size. An empty stack is the white grid alone. */
 function smallBoxCells(art: SymbolArt) {
-  if (art.id.startsWith("material-flat-cart-") || art.id.startsWith("material-tugger-train-") || art.id.startsWith("material-tugger-cart-") || art.id.startsWith("material-cart-train-")) return [];
+  if (art.id.startsWith("material-flat-cart-") || art.id.startsWith("material-tugger-train-") || art.id.startsWith("material-tugger-cart-") || art.id.startsWith("material-cart-train-") || art.id.startsWith("materials-truck-")) return [];
   const cells = art.paths.map((path) => cellOf(art, path)).filter((cell): cell is Cell => cell !== null);
   const green = cells.filter((cell) => cell.fill === "#00ff00");
   const white = cells.filter((cell) => cell.fill === "#ffffff");

@@ -5923,7 +5923,7 @@ const PUBLISHED_ARCHIVE = {
       "mifas": [
         {
           "id": "mifa-stephan",
-          "document": {
+                    "document": {
             "project": {
               "name": "Stephan",
               "plant": "",
@@ -5974,24 +5974,14 @@ const PUBLISHED_ARCHIVE = {
               },
               {
                 "id": "mark-b2sqfg",
-                "name": "transfert by Truck",
+                "name": "Truck, mixed full",
                 "symbol": "rectangle",
-                "x": 416,
-                "y": 232,
+                "x": 424,
+                "y": 240,
                 "width": 80,
-                "height": 28,
-                "artwork": "materials-truck-transfer",
+                "height": 27,
+                "artwork": "materials-truck-mixed-full",
                 "flip": true
-              },
-              {
-                "id": "mark-x62d3m",
-                "name": "Mixed boxes truck",
-                "symbol": "rectangle",
-                "x": 376,
-                "y": 272,
-                "width": 118,
-                "height": 17,
-                "shape": "text"
               },
               {
                 "id": "mark-3f8t99",
@@ -6016,13 +6006,13 @@ const PUBLISHED_ARCHIVE = {
               },
               {
                 "id": "mark-okq7v5",
-                "name": "transfert by Truck",
+                "name": "Truck, mixed full",
                 "symbol": "rectangle",
-                "x": 416,
-                "y": 376,
+                "x": 424,
+                "y": 384,
                 "width": 80,
-                "height": 28,
-                "artwork": "materials-truck-transfer",
+                "height": 27,
+                "artwork": "materials-truck-mixed-full",
                 "flip": true
               },
               {
@@ -6038,13 +6028,13 @@ const PUBLISHED_ARCHIVE = {
               },
               {
                 "id": "mark-nni77o",
-                "name": "transfert by Truck",
+                "name": "Truck, mixed full",
                 "symbol": "rectangle",
-                "x": 416,
-                "y": 496,
+                "x": 424,
+                "y": 504,
                 "width": 80,
-                "height": 28,
-                "artwork": "materials-truck-transfer",
+                "height": 27,
+                "artwork": "materials-truck-mixed-full",
                 "flip": true
               },
               {
@@ -6060,13 +6050,13 @@ const PUBLISHED_ARCHIVE = {
               },
               {
                 "id": "mark-2rinzu",
-                "name": "transfert by Truck",
+                "name": "Truck, mixed full",
                 "symbol": "rectangle",
-                "x": 416,
-                "y": 608,
+                "x": 424,
+                "y": 616,
                 "width": 80,
-                "height": 28,
-                "artwork": "materials-truck-transfer",
+                "height": 27,
+                "artwork": "materials-truck-mixed-full",
                 "flip": true
               },
               {
@@ -6082,13 +6072,13 @@ const PUBLISHED_ARCHIVE = {
               },
               {
                 "id": "mark-ow9qpi",
-                "name": "transfert by Truck",
+                "name": "Truck, mixed full",
                 "symbol": "rectangle",
-                "x": 416,
-                "y": 720,
+                "x": 424,
+                "y": 728,
                 "width": 80,
-                "height": 28,
-                "artwork": "materials-truck-transfer",
+                "height": 27,
+                "artwork": "materials-truck-mixed-full",
                 "flip": true
               },
               {
@@ -6104,13 +6094,13 @@ const PUBLISHED_ARCHIVE = {
               },
               {
                 "id": "mark-g6yfli",
-                "name": "transfert by Truck",
+                "name": "Truck, mixed full",
                 "symbol": "rectangle",
-                "x": 416,
-                "y": 824,
+                "x": 424,
+                "y": 832,
                 "width": 80,
-                "height": 28,
-                "artwork": "materials-truck-transfer",
+                "height": 27,
+                "artwork": "materials-truck-mixed-full",
                 "flip": true
               },
               {
@@ -7099,8 +7089,8 @@ const PUBLISHED_ARCHIVE = {
                 "symbol": "rectangle",
                 "x": 64,
                 "y": 936,
-                "width": 264,
-                "height": 204,
+                "width": 288,
+                "height": 208,
                 "artwork": "process-supplier"
               },
               {
@@ -7277,44 +7267,14 @@ const PUBLISHED_ARCHIVE = {
                 "artwork": "inventories-small-boxes-pallet-empty"
               },
               {
-                "id": "mark-2f60o0",
-                "name": "Small Boxes (Pallet) empty",
-                "symbol": "rectangle",
-                "x": 211,
-                "y": 1011,
-                "width": 40,
-                "height": 37,
-                "artwork": "inventories-small-boxes-pallet-empty"
-              },
-              {
-                "id": "mark-q6369s",
-                "name": "Small Boxes (Pallet) empty",
-                "symbol": "rectangle",
-                "x": 211,
-                "y": 1053,
-                "width": 40,
-                "height": 37,
-                "artwork": "inventories-small-boxes-pallet-empty"
-              },
-              {
-                "id": "mark-g8hm74",
-                "name": "Small Boxes (Pallet) empty",
-                "symbol": "rectangle",
-                "x": 211,
-                "y": 1095,
-                "width": 40,
-                "height": 37,
-                "artwork": "inventories-small-boxes-pallet-empty"
-              },
-              {
                 "id": "mark-dj0671",
-                "name": "transfert by Truck",
+                "name": "Truck, mixed empty",
                 "symbol": "rectangle",
-                "x": -104,
-                "y": 1024,
+                "x": -96,
+                "y": 1032,
                 "width": 80,
-                "height": 28,
-                "artwork": "materials-truck-transfer",
+                "height": 27,
+                "artwork": "materials-truck-mixed-empty",
                 "flip": true
               },
               {
@@ -7326,16 +7286,6 @@ const PUBLISHED_ARCHIVE = {
                 "width": 48,
                 "height": 19,
                 "artwork": "materials-forklift-sb-empty"
-              },
-              {
-                "id": "mark-u0k0jh",
-                "name": "Empty boxes \ninside a truck",
-                "symbol": "rectangle",
-                "x": -88,
-                "y": 1088,
-                "width": 87,
-                "height": 34,
-                "shape": "text"
               },
               {
                 "id": "mark-gb5bis",
@@ -7824,6 +7774,96 @@ const PUBLISHED_ARCHIVE = {
                 "width": 57,
                 "height": 17,
                 "shape": "text"
+              },
+              {
+                "id": "mark-rqyltf",
+                "name": "Big Contailner or Large Volume empty",
+                "symbol": "rectangle",
+                "x": 210,
+                "y": 1010,
+                "width": 40,
+                "height": 30,
+                "artwork": "inventories-big-contailner-or-large-volume-empty"
+              },
+              {
+                "id": "mark-aee7wy",
+                "name": "Big Contailner or Large Volume empty",
+                "symbol": "rectangle",
+                "x": 210,
+                "y": 1053,
+                "width": 40,
+                "height": 30,
+                "artwork": "inventories-big-contailner-or-large-volume-empty"
+              },
+              {
+                "id": "mark-z12t1o",
+                "name": "Big Contailner or Large Volume empty",
+                "symbol": "rectangle",
+                "x": 210,
+                "y": 1095,
+                "width": 40,
+                "height": 30,
+                "artwork": "inventories-big-contailner-or-large-volume-empty"
+              },
+              {
+                "id": "mark-nwbd5e",
+                "name": "Big Contailner or Large Volume empty",
+                "symbol": "rectangle",
+                "x": 257,
+                "y": 1010,
+                "width": 40,
+                "height": 30,
+                "artwork": "inventories-big-contailner-or-large-volume-empty"
+              },
+              {
+                "id": "mark-iytxzt",
+                "name": "Big Contailner or Large Volume empty",
+                "symbol": "rectangle",
+                "x": 257,
+                "y": 1053,
+                "width": 40,
+                "height": 30,
+                "artwork": "inventories-big-contailner-or-large-volume-empty"
+              },
+              {
+                "id": "mark-x2fisl",
+                "name": "Big Contailner or Large Volume empty",
+                "symbol": "rectangle",
+                "x": 257,
+                "y": 1095,
+                "width": 40,
+                "height": 30,
+                "artwork": "inventories-big-contailner-or-large-volume-empty"
+              },
+              {
+                "id": "mark-xziux2",
+                "name": "Big Contailner or Large Volume empty",
+                "symbol": "rectangle",
+                "x": 304,
+                "y": 1010,
+                "width": 40,
+                "height": 30,
+                "artwork": "inventories-big-contailner-or-large-volume-empty"
+              },
+              {
+                "id": "mark-86siv6",
+                "name": "Big Contailner or Large Volume empty",
+                "symbol": "rectangle",
+                "x": 304,
+                "y": 1053,
+                "width": 40,
+                "height": 30,
+                "artwork": "inventories-big-contailner-or-large-volume-empty"
+              },
+              {
+                "id": "mark-kgz1bx",
+                "name": "Big Contailner or Large Volume empty",
+                "symbol": "rectangle",
+                "x": 304,
+                "y": 1095,
+                "width": 40,
+                "height": 30,
+                "artwork": "inventories-big-contailner-or-large-volume-empty"
               }
             ],
             "sizes": {},
@@ -8999,7 +9039,7 @@ export function publishedLibrary(): Archive {
 const SHIPPED_REVISION: Record<string, number> = {
   "mifa-ga-melfi": 6,
   "mifa-table-layout": 1,
-  "mifa-stephan": 1,
+  "mifa-stephan": 2,
 };
 
 export const SHIPPED_KEY = "mifa.shipped.v1";
