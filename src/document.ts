@@ -1185,7 +1185,7 @@ export function buildSheet(doc: MifaDocument): Sheet {
     const dockId = dock ? ensureNode(nodes, "dock", dock, named("Dock", dock), lane, flow.id) : "";
     const bufferId = buffer ? ensureNode(nodes, "buffer", `${pack}:${buffer}`, named("Buffer", buffer), lane, flow.id) : "";
     const warehouseId = warehouse ? ensureNode(nodes, "warehouse", warehouse, named("WH", warehouse), lane, flow.id) : "";
-    const kitId = kit ? ensureNode(nodes, "kitting", `${pack}:${kit}`, named("Kit", kit), lane, flow.id) : "";
+    const kitId = kit ? ensureNode(nodes, "kitting", kit, named("Kit", kit), lane, flow.id) : "";
     const seqId = seq ? ensureNode(nodes, "sequencing", seq, named("Seq", seq), lane, flow.id) : "";
     const lineId = line ? ensureNode(nodes, "line", line, line, lane, flow.id) : "";
     const emptiesId = empties
@@ -1251,41 +1251,69 @@ export function buildSheet(doc: MifaDocument): Sheet {
   const flowNodes = [...nodes.values()].filter(
     (node) => node.kind !== "it" && node.kind !== "line" && node.kind !== "empties" && node.kind !== "emptiesDock",
   );
-  const bandOf = (node: DraftNode): "sb" | "shared" | "lv" => {
-    const sb = node.lanes.has(0);
-    const lv = node.lanes.has(1);
-    if (sb && lv) return "shared";
-    if (lv) return "lv";
-    return "sb";
-  };
-  const bands = ["sb", "shared", "lv"] as const;
+  const flowIndex = new Map(doc.flows.map((flow, index) => [flow.id, index]));
+  const rowsOf = (node: DraftNode) => [...node.flowIds].map((id) => flowIndex.get(id) ?? 0).sort((a, b) => a - b);
   const columns = [0, 1, 2, 3, 4].filter((column) => flowNodes.some((node) => COLUMN[node.kind] === column));
   const columnX = new Map<number, number>();
   let cursorX = 56;
+  const COLUMN_GAP = 96;
   for (const column of columns) {
     columnX.set(column, cursorX);
     const width = Math.max(
       ...flowNodes.filter((node) => COLUMN[node.kind] === column).map((node) => boxSize(doc, node.id, KIND_SYMBOL[node.kind]).width),
     );
-    cursorX += width + 64;
-  }
-  const bandHeight: Record<(typeof bands)[number], number> = { sb: 0, shared: 0, lv: 0 };
-  for (const column of columns) {
-    for (const name of bands) {
-      const group = flowNodes.filter((node) => COLUMN[node.kind] === column && bandOf(node) === name && !savedPlace(doc, node.id));
-      if (!group.length) continue;
-      const height = group.reduce((sum, node, index) => sum + boxSize(doc, node.id, KIND_SYMBOL[node.kind]).height + (index ? GAP : 0), 0);
-      bandHeight[name] = Math.max(bandHeight[name], height);
-    }
-  }
-  let bandY = top;
-  const bandTop: Record<(typeof bands)[number], number> = { sb: top, shared: top, lv: top };
-  for (const name of bands) {
-    bandTop[name] = bandY;
-    if (bandHeight[name] > 0) bandY += bandHeight[name] + 56;
+    cursorX += width + COLUMN_GAP;
   }
   const rank: Partial<Record<NodeKind, number>> = { kitting: 0, sequencing: 1 };
   const byKind = (a: DraftNode, b: DraftNode) => (rank[a.kind] ?? 2) - (rank[b.kind] ?? 2) || a.label.localeCompare(b.label);
+  const rowCount = doc.flows.length;
+  const rowHeight = Array.from({ length: rowCount }, () => 0);
+  for (let index = 0; index < rowCount; index += 1) {
+    const flow = doc.flows[index];
+    for (const column of columns) {
+      const group = flowNodes
+        .filter((node) => node.flowIds.has(flow.id) && rowsOf(node).length === 1 && COLUMN[node.kind] === column)
+        .sort(byKind);
+      if (!group.length) continue;
+      const height = group.reduce((sum, node, groupIndex) => sum + boxSize(doc, node.id, KIND_SYMBOL[node.kind]).height + (groupIndex ? GAP : 0), 0);
+      rowHeight[index] = Math.max(rowHeight[index], height);
+    }
+  }
+  const sharedGroups: { column: number; rows: number[]; nodes: DraftNode[] }[] = [];
+  for (const node of flowNodes) {
+    const rows = rowsOf(node);
+    if (rows.length < 2) continue;
+    const column = COLUMN[node.kind];
+    const key = `${column}:${rows.join(",")}`;
+    const found = sharedGroups.find((group) => `${group.column}:${group.rows.join(",")}` === key);
+    if (found) found.nodes.push(node);
+    else sharedGroups.push({ column, rows, nodes: [node] });
+  }
+  for (const group of sharedGroups) group.nodes.sort(byKind);
+  const stackHeight = (group: { nodes: DraftNode[] }) =>
+    group.nodes.reduce((sum, node, index) => sum + boxSize(doc, node.id, KIND_SYMBOL[node.kind]).height + (index ? GAP : 0), 0);
+  for (const group of sharedGroups) {
+    const anchor = group.rows[Math.floor((group.rows.length - 1) / 2)] ?? 0;
+    const next = group.rows[Math.floor(group.rows.length / 2)] ?? anchor;
+    if (anchor === next) rowHeight[anchor] = Math.max(rowHeight[anchor], stackHeight(group));
+  }
+  const ROW_GUTTER = 120;
+  const gapAfter = (index: number) => {
+    let gap = 0;
+    for (const group of sharedGroups) {
+      const anchor = group.rows[Math.floor((group.rows.length - 1) / 2)] ?? 0;
+      const next = group.rows[Math.floor(group.rows.length / 2)] ?? anchor;
+      if (anchor === index && next === index + 1) gap = Math.max(gap, Math.max(ROW_GUTTER, stackHeight(group) + 32));
+    }
+    return gap;
+  };
+  const rowTop: number[] = [];
+  let rowCursor = top;
+  for (let index = 0; index < rowCount; index += 1) {
+    rowTop[index] = rowCursor;
+    const between = Math.max(rowHeight[index] > 0 ? ROW_GUTTER : 0, gapAfter(index));
+    rowCursor += rowHeight[index] + between;
+  }
   const clearY = (x: number, y: number, width: number, height: number) => {
     let next = y;
     for (let guard = 0; guard < 24; guard += 1) {
@@ -1297,23 +1325,44 @@ export function buildSheet(doc: MifaDocument): Sheet {
     }
     return next;
   };
+  const park = (node: DraftNode, x: number, y: number) => {
+    const size = boxSize(doc, node.id, KIND_SYMBOL[node.kind]);
+    const clear = clearY(x, y, size.width, size.height);
+    placed.set(node.id, { x, y: clear, width: size.width, height: size.height });
+  };
   for (const node of flowNodes) {
     const saved = savedPlace(doc, node.id);
     if (!saved) continue;
     const size = boxSize(doc, node.id, KIND_SYMBOL[node.kind]);
     placed.set(node.id, { x: saved.x, y: saved.y, width: size.width, height: size.height });
   }
-  for (const column of columns) {
-    for (const name of bands) {
-      const group = flowNodes.filter((node) => COLUMN[node.kind] === column && bandOf(node) === name && !savedPlace(doc, node.id)).sort(byKind);
-      let y = bandTop[name];
+  for (let index = 0; index < rowCount; index += 1) {
+    const flow = doc.flows[index];
+    for (const column of columns) {
+      const group = flowNodes
+        .filter((node) => node.flowIds.has(flow.id) && rowsOf(node).length === 1 && COLUMN[node.kind] === column && !savedPlace(doc, node.id) && !placed.has(node.id))
+        .sort(byKind);
+      let y = rowTop[index];
       for (const node of group) {
         const size = boxSize(doc, node.id, KIND_SYMBOL[node.kind]);
-        const x = columnX.get(column) ?? 56;
-        const clear = clearY(x, y, size.width, size.height);
-        placed.set(node.id, { x, y: clear, width: size.width, height: size.height });
-        y = clear + size.height + GAP;
+        park(node, columnX.get(column) ?? 56, y);
+        y += size.height + GAP;
       }
+    }
+  }
+  for (const group of sharedGroups) {
+    const anchor = group.rows[Math.floor((group.rows.length - 1) / 2)] ?? 0;
+    const next = group.rows[Math.floor(group.rows.length / 2)] ?? anchor;
+    const height = stackHeight(group);
+    let y =
+      anchor === next
+        ? rowTop[anchor] + Math.max(0, (rowHeight[anchor] - height) / 2)
+        : rowTop[anchor] + rowHeight[anchor] + (gapAfter(anchor) - height) / 2;
+    for (const node of group.nodes) {
+      if (placed.has(node.id) || savedPlace(doc, node.id)) continue;
+      const size = boxSize(doc, node.id, KIND_SYMBOL[node.kind]);
+      park(node, columnX.get(group.column) ?? 56, y);
+      y += size.height + GAP;
     }
   }
 
@@ -1354,10 +1403,10 @@ export function buildSheet(doc: MifaDocument): Sheet {
     const size = boxSize(doc, node.id, KIND_SYMBOL[node.kind]);
     returnX -= size.width;
     const pos = savedPlace(doc, node.id);
-    const band = Math.min(...node.lanes) >= 1 ? 1 : 0;
+    const row = Math.min(...[...node.flowIds].map((id) => flowIndex.get(id) ?? 0));
     placed.set(node.id, {
       x: pos?.x ?? returnX,
-      y: pos?.y ?? contentBottom + 64 + band * (size.height + 28),
+      y: pos?.y ?? contentBottom + 64 + row * 112,
       width: size.width,
       height: size.height,
     });
@@ -1534,6 +1583,19 @@ export function previewPath(sheet: Sheet, focusId: string, extra: SheetEdge[] = 
   return { nodes, edges, shared: flows.size > 1 ? flows.size : 0 };
 }
 
+/** A piece stays solid on the hovered path, and so does anything sitting inside one of those symbols. A larger shape around the path does not fade the symbols it contains. */
+export function previewVisible(id: string, kind: "node" | "edge", path: { nodes: Set<string>; edges: Set<string> } | null, boxes: NestBox[]) {
+  if (!path) return true;
+  if (kind === "edge") return path.edges.has(id);
+  if (path.nodes.has(id)) return true;
+  const box = boxes.find((item) => item.id === id);
+  if (!box) return false;
+  const cx = box.x + box.width / 2;
+  const cy = box.y + box.height / 2;
+  const area = box.width * box.height;
+  return boxes.some((other) => other.id !== id && path.nodes.has(other.id) && other.width * other.height > area && boxContains(other, cx, cy));
+}
+
 function storyLabels(sheet: Sheet, flowId: string, path: Set<string>) {
   return sheet.nodes
     .filter((node) => path.has(node.id) && node.flowIds.includes(flowId) && STORY_ORDER.includes(node.kind))
@@ -1576,7 +1638,7 @@ function symbolOutline(node: SheetNode) {
   };
 }
 
-export function edgeRoute(from: SheetNode, to: SheetNode, bend?: LineBend, lane = 0, page: SheetBox = sheetBox()) {
+export function edgeRoute(from: SheetNode, to: SheetNode, bend?: LineBend, lane = 0, page: SheetBox = sheetBox(), fan = 0, avoid: SheetNode[] = []) {
   const source = symbolOutline(from);
   const target = symbolOutline(to);
   const guide = bend && !bend.shaped && target.height > source.height + 48 ? { x: bend.x, y: bend.y } : bend;
@@ -1617,8 +1679,11 @@ export function edgeRoute(from: SheetNode, to: SheetNode, bend?: LineBend, lane 
   const sharedX = Math.abs(shiftX) < 0.5 ? sharedAxis(fromCenter.x, source.x, source.width, toCenter.x, target.x, target.width) : null;
   const canRunStraight = (horizontal && sharedY != null) || (!horizontal && sharedX != null);
   if (!placed && !canRunStraight) {
-    const elbow = openElbow(source, target, shiftX, shiftY);
-    if (elbow) return packRoute(elbow, pointToPort(source, elbow[0]), pointToPort(target, elbow[elbow.length - 1]));
+    const elbow = openElbow(source, target, shiftX, shiftY, fan);
+    if (elbow) {
+      const cleared = fan === 0 ? elbow : clearTrunk(elbow, avoid.map(symbolOutline), source, target, fan);
+      return packRoute(cleared, pointToPort(source, cleared[0]), pointToPort(target, cleared[cleared.length - 1]));
+    }
   }
   const start = horizontal
     ? {
@@ -1627,8 +1692,8 @@ export function edgeRoute(from: SheetNode, to: SheetNode, bend?: LineBend, lane 
       }
     : { x: sharedX ?? clampPort(fromCenter.x + shiftX, source.x, source.width), y: dy >= 0 ? source.y + source.height : source.y };
   const end = horizontal
-    ? { x: dx >= 0 ? target.x : target.x + target.width, y: sharedY ?? clampPort(toCenter.y + shiftY, target.y, target.height) }
-    : { x: sharedX ?? clampPort(toCenter.x + shiftX, target.x, target.width), y: dy >= 0 ? target.y : target.y + target.height };
+    ? { x: dx >= 0 ? target.x : target.x + target.width, y: sharedY ?? clampPort(toCenter.y + shiftY + fan, target.y, target.height) }
+    : { x: sharedX ?? clampPort(toCenter.x + shiftX + fan, target.x, target.width), y: dy >= 0 ? target.y : target.y + target.height };
   const midX = clamp((start.x + end.x) / 2 + shiftX, page.x + 8, page.x + page.width - 8);
   const midY = clamp((start.y + end.y) / 2 + shiftY, page.y + 8, page.y + page.height - 8);
   const points = horizontal
@@ -1683,8 +1748,8 @@ export function routeBetweenSides(from: SheetNode, to: SheetNode, fromSide: Side
   return shapeBend(from, to, points);
 }
 
-/** One corner when the next symbol is off to the side and above or below. Leave the top or bottom so the line does not step off the side and drop. */
-function openElbow(source: Outline, target: Outline, shiftX: number, shiftY: number): Point[] | null {
+/** One corner when the next symbol is off to the side and above or below. Leave the top or bottom and enter the facing side, so the flow keeps running left to right. */
+function openElbow(source: Outline, target: Outline, shiftX: number, shiftY: number, fan = 0): Point[] | null {
   const gapRight = target.x - (source.x + source.width);
   const gapLeft = source.x - (target.x + target.width);
   const gapBelow = target.y - (source.y + source.height);
@@ -1696,31 +1761,141 @@ function openElbow(source: Outline, target: Outline, shiftX: number, shiftY: num
   const horizontallyOut = toCenter.x > source.x + source.width || toCenter.x < source.x || sepX > 8;
   if (!verticallyOut || !horizontallyOut) return null;
   if (sepX < -12 || sepY < -12) return null;
-  const verticalGap = Math.max(gapBelow, gapAbove);
-  const horizontalGap = Math.max(gapRight, gapLeft);
-  const leaveHorizontal = verticalGap < 36 && horizontalGap > Math.max(verticalGap, 0) * 2 && horizontalGap > 36;
-  const start = leaveHorizontal
-    ? {
-        x: gapRight >= gapLeft ? source.x + source.width : source.x,
-        y: clampPort(source.y + source.height / 2 + shiftY, source.y, source.height),
-      }
-    : {
-        x: clampPort(source.x + source.width / 2 + shiftX, source.x, source.width),
-        y: gapBelow >= gapAbove ? source.y + source.height : source.y,
-      };
-  const end = leaveHorizontal
-    ? {
-        x: clampPort(target.x + target.width / 2 + shiftX, target.x, target.width),
-        y: gapBelow >= gapAbove ? target.y : target.y + target.height,
-      }
-    : {
-        x: gapRight >= gapLeft ? target.x : target.x + target.width,
-        y: clampPort(target.y + target.height / 2 + shiftY, target.y, target.height),
-      };
-  const elbow = leaveHorizontal ? { x: end.x, y: start.y } : { x: start.x, y: end.y };
+  const start = {
+    x: clampPort(source.x + source.width / 2 + shiftX, source.x, source.width),
+    y: gapBelow >= gapAbove ? source.y + source.height : source.y,
+  };
+  const end = {
+    x: gapRight >= gapLeft ? target.x : target.x + target.width,
+    y: clampPort(target.y + target.height / 2 + shiftY + fan, target.y, target.height),
+  };
+  const elbow = { x: start.x, y: end.y };
   const points = dropColinear(dedupe([start, elbow, end]));
   if (crossesBox(points, source) || crossesBox(points, target)) return null;
   return points;
+}
+
+/** Slide a shared elbow out of the symbols it would cross, so the corner arrow is not drawn on top of one. */
+function clearTrunk(points: Point[], avoid: Outline[], source: Outline, target: Outline, fan: number) {
+  if (points.length !== 3 || avoid.length === 0) return points;
+  const [start, corner, end] = points;
+  if (Math.abs(start.x - corner.x) > 0.5 || Math.abs(corner.y - end.y) > 0.5) return points;
+  const hits = avoid.filter((box) => crossesBox(points, box));
+  if (!hits.length) return points;
+  const goingRight = end.x >= start.x;
+  const pad = 16;
+  let trunk = goingRight ? Math.max(...hits.map((box) => box.x + box.width)) + pad : Math.min(...hits.map((box) => box.x)) - pad;
+  trunk += Math.max(-20, Math.min(20, fan));
+  const minX = goingRight ? source.x + source.width + 8 : target.x + target.width + 8;
+  const maxX = goingRight ? target.x - 8 : source.x - 8;
+  if (maxX - minX < 12) return points;
+  trunk = clamp(trunk, minX, maxX);
+  const jogged = dropColinear(dedupe([start, { x: trunk, y: start.y }, { x: trunk, y: end.y }, end]));
+  if (avoid.some((box) => crossesBox(jogged, box)) || crossesBox(jogged, source) || crossesBox(jogged, target)) return points;
+  return jogged;
+}
+
+function heldRoute(bend?: LineBend) {
+  if (!bend) return false;
+  return Boolean(bend.shaped || bend.from || bend.to || bend.corners?.length || Math.abs(bend.x) > 0.5 || Math.abs(bend.y) > 0.5);
+}
+
+/** Spread arrows that arrive on the same side so each head has its own place. Straight lines stay put. */
+export function arrivalFans(
+  items: { id: string; from: SheetNode; to: SheetNode; bend?: LineBend; lane?: number }[],
+  page: SheetBox = sheetBox(),
+): Map<string, number> {
+  const fans = new Map<string, number>();
+  const groups = new Map<string, { id: string; at: number; locked: boolean; prefer: number; origin: number; lo: number; hi: number }[]>();
+  for (const item of items) {
+    const route = edgeRoute(item.from, item.to, item.bend, item.lane ?? 0, page);
+    const vertical = route.to.side === "w" || route.to.side === "e";
+    const box = symbolOutline(item.to);
+    const origin = vertical ? box.y : box.x;
+    const size = vertical ? box.height : box.width;
+    const inset = Math.min(8, size / 3);
+    const start = route.points[0];
+    const along = vertical ? start.y : start.x;
+    const list = groups.get(`${item.to.id}:${route.to.side}`) ?? [];
+    list.push({
+      id: item.id,
+      at: route.to.at,
+      locked: heldRoute(item.bend) || route.points.length <= 2,
+      prefer: along <= route.to.at ? -1 : 1,
+      origin: along,
+      lo: origin + inset,
+      hi: origin + size - inset,
+    });
+    groups.set(`${item.to.id}:${route.to.side}`, list);
+  }
+  for (const list of groups.values()) {
+    for (const [id, at] of spreadSide(list)) {
+      const slot = list.find((item) => item.id === id)!;
+      fans.set(id, at - slot.at);
+    }
+  }
+  return fans;
+}
+
+function spreadSide(list: { id: string; at: number; locked: boolean; origin: number; lo: number; hi: number }[]) {
+  const placed = new Map<string, number>();
+  if (list.length < 2) {
+    for (const slot of list) placed.set(slot.id, slot.at);
+    return placed;
+  }
+  const lo = list[0].lo;
+  const hi = list[0].hi;
+  const locked = list.filter((slot) => slot.locked);
+  const free = list.filter((slot) => !slot.locked);
+  for (const slot of locked) placed.set(slot.id, slot.at);
+  if (!free.length) return placed;
+  const taken = locked.map((slot) => slot.at).sort((a, b) => a - b);
+  for (let gap = 28; gap >= 14; gap -= 2) {
+    const trial = placeArrivals(free, taken, lo, hi, gap);
+    if (!trial) continue;
+    for (const [id, at] of trial) placed.set(id, at);
+    return placed;
+  }
+  for (const slot of free) placed.set(slot.id, slot.at);
+  return placed;
+}
+
+function placeArrivals(free: { id: string; origin: number }[], taken: number[], lo: number, hi: number, gap: number) {
+  if (!taken.length) {
+    if (free.length > 1 && hi - lo < (free.length - 1) * gap - 0.5) return null;
+    const ordered = [...free].sort((a, b) => a.origin - b.origin);
+    const step = ordered.length === 1 ? 0 : (hi - lo) / (ordered.length - 1);
+    if (ordered.length > 1 && step < gap - 0.5) return null;
+    return new Map(ordered.map((slot, index) => [slot.id, lo + step * index]));
+  }
+  const aboveEnd = taken[0] - gap;
+  const belowStart = taken[taken.length - 1] + gap;
+  const aboveRoom = openCount(lo, aboveEnd, gap);
+  const belowRoom = openCount(belowStart, hi, gap);
+  const above = free.filter((slot) => slot.origin <= taken[0]).sort((a, b) => a.origin - b.origin);
+  const below = free.filter((slot) => slot.origin > taken[0]).sort((a, b) => b.origin - a.origin);
+  if (above.length + below.length > aboveRoom + belowRoom) return null;
+  let guard = above.length + below.length;
+  while (above.length > aboveRoom && guard-- > 0) below.push(above.pop()!);
+  while (below.length > belowRoom && guard-- > 0) above.push(below.pop()!);
+  if (above.length > aboveRoom || below.length > belowRoom) return null;
+  const placed = new Map<string, number>();
+  seats(lo, aboveEnd, above.length).forEach((at, index) => placed.set(above[index].id, at));
+  const lower = seats(belowStart, hi, below.length);
+  below.forEach((slot, index) => placed.set(slot.id, lower[lower.length - 1 - index]));
+  return placed;
+}
+
+function openCount(lo: number, hi: number, gap: number) {
+  if (hi < lo - 0.5) return 0;
+  return Math.floor((hi - lo) / gap + 1e-6) + 1;
+}
+
+function seats(lo: number, hi: number, count: number) {
+  if (count <= 0) return [];
+  if (count === 1) return [clamp((lo + hi) / 2, lo, hi)];
+  const step = (hi - lo) / (count - 1);
+  return Array.from({ length: count }, (_, index) => lo + step * index);
 }
 
 /** A short step off the side, then a long drop, is the router hugging the box. */
@@ -1844,7 +2019,16 @@ function releaseLineIcons(icons: MifaDocument["icons"], edges: { id: string; fro
 export function pinOpenRoutes(doc: MifaDocument, movedIds: string[], laneOf: (id: string) => number = () => 0): NonNullable<MifaDocument["bends"]> {
   const laid = buildSheet(doc);
   const bends = { ...(doc.bends ?? {}) };
+  const page = sheetBox(doc);
   const moved = new Set(movedIds);
+  const ends = (fromId: string, toId: string) => ({ from: nodeById(doc, laid, fromId), to: nodeById(doc, laid, toId) });
+  const routed = [...laid.edges.map((edge) => ({ id: edge.id, fromId: edge.from, toId: edge.to })), ...(doc.links ?? []).map((link) => ({ id: link.id, fromId: link.from, toId: link.to }))]
+    .flatMap((edge) => {
+      const pair = ends(edge.fromId, edge.toId);
+      if (!pair.from || !pair.to) return [];
+      return [{ id: edge.id, from: pair.from, to: pair.to, bend: bends[edge.id], lane: laneOf(edge.id) }];
+    });
+  const fans = arrivalFans(routed, page);
   const consider = (id: string, fromId: string, toId: string) => {
     if (!moved.has(fromId) && !moved.has(toId)) return;
     const saved = bends[id];
@@ -1852,7 +2036,8 @@ export function pinOpenRoutes(doc: MifaDocument, movedIds: string[], laneOf: (id
     const from = nodeById(doc, laid, fromId);
     const to = nodeById(doc, laid, toId);
     if (!from || !to) return;
-    const route = edgeRoute(from, to, saved, laneOf(id), sheetBox(doc));
+    const avoid = laid.nodes.filter((node) => node.id !== from.id && node.id !== to.id && node.kind !== "line");
+    const route = edgeRoute(from, to, saved, laneOf(id), page, fans.get(id) ?? 0, avoid);
     bends[id] = { x: 0, y: 0, shaped: true, from: route.from, to: route.to, ...(route.corners.length ? { corners: route.corners } : {}) };
   };
   for (const edge of laid.edges) consider(edge.id, edge.from, edge.to);
@@ -2327,37 +2512,64 @@ function closerTo(point: Point, box: Outline, other: Outline) {
   return Math.hypot(point.x - here.x, point.y - here.y) <= Math.hypot(point.x - there.x, point.y - there.y);
 }
 
-/** Seat a transport icon beside the longest straight run, clear of the stroke and the corners. `natural` is the icon's own size. */
-export function seatLineIcon(points: { x: number; y: number }[], natural: { width: number; height: number }, index: number, count: number) {
-  let best = { a: points[0], b: points[Math.min(1, points.length - 1)], len: 0, horizontal: true };
+function boxesMeet(a: { x: number; y: number; width: number; height: number }, b: { x: number; y: number; width: number; height: number }, pad: number) {
+  return a.x < b.x + b.width + pad && a.x + a.width + pad > b.x && a.y < b.y + b.height + pad && a.y + a.height + pad > b.y;
+}
+
+/** Seat a transport icon beside the longest straight run, clear of the stroke, the corners, and anything already sitting there. `natural` is the icon's own size. */
+export function seatLineIcon(
+  points: { x: number; y: number }[],
+  natural: { width: number; height: number },
+  index: number,
+  count: number,
+  blocked: { x: number; y: number; width: number; height: number }[] = [],
+) {
+  const legs: { a: { x: number; y: number }; b: { x: number; y: number }; len: number; horizontal: boolean }[] = [];
   for (let i = 0; i < points.length - 1; i += 1) {
     const a = points[i];
     const b = points[i + 1];
     const len = Math.hypot(b.x - a.x, b.y - a.y);
-    if (len > best.len) best = { a, b, len, horizontal: Math.abs(b.x - a.x) >= Math.abs(b.y - a.y) };
+    if (len < 1) continue;
+    legs.push({ a, b, len, horizontal: Math.abs(b.x - a.x) >= Math.abs(b.y - a.y) });
   }
+  legs.sort((a, b) => b.len - a.len);
   const width = natural.width;
   const height = natural.height;
   const gap = 14;
-  const span = count * (best.horizontal ? width : height) + 8 * Math.max(0, count - 1);
-  const box = best.horizontal
-    ? {
-        x: (best.a.x + best.b.x) / 2 - span / 2 + index * (width + 8),
-        y: (best.a.y + best.b.y) / 2 - height - gap,
-        width,
-        height,
+  const shifts = [0];
+  for (let step = 1; step <= 8; step += 1) shifts.push(step * 28, -step * 28);
+  const place = (leg: (typeof legs)[number], side: number, shift: number) => {
+    const span = count * (leg.horizontal ? width : height) + 8 * Math.max(0, count - 1);
+    const along = leg.horizontal ? (leg.a.x + leg.b.x) / 2 : (leg.a.y + leg.b.y) / 2;
+    const origin = along - span / 2 + shift;
+    const box = leg.horizontal
+      ? { x: origin + index * (width + 8), y: side < 0 ? leg.a.y - height - gap : leg.a.y + gap, width, height }
+      : { x: side < 0 ? leg.a.x - width - gap : leg.a.x + gap, y: origin + index * (height + 8), width, height };
+    const start = leg.horizontal ? Math.min(leg.a.x, leg.b.x) : Math.min(leg.a.y, leg.b.y);
+    const end = leg.horizontal ? Math.max(leg.a.x, leg.b.x) : Math.max(leg.a.y, leg.b.y);
+    const from = leg.horizontal ? box.x : box.y;
+    const to = from + (leg.horizontal ? box.width : box.height);
+    if (from < start - 4 || to > end + 4) return null;
+    return box;
+  };
+  let fallback: { x: number; y: number; width: number; height: number } | null = null;
+  for (const leg of legs) {
+    for (const shift of shifts) {
+      for (const side of [-1, 1]) {
+        const box = place(leg, side, shift);
+        if (!box) continue;
+        for (let step = 0; step < 10 && routeHits(points, box); step += 1) {
+          if (leg.horizontal) box.y += side * 8;
+          else box.x += side * 8;
+        }
+        if (routeHits(points, box)) continue;
+        if (!fallback) fallback = { ...box };
+        if (blocked.some((item) => boxesMeet(box, item, 8))) continue;
+        return box;
       }
-    : {
-        x: (best.a.x + best.b.x) / 2 - width - gap,
-        y: (best.a.y + best.b.y) / 2 - span / 2 + index * (height + 8),
-        width,
-        height,
-      };
-  for (let step = 0; step < 10 && routeHits(points, box); step += 1) {
-    if (best.horizontal) box.y -= 8;
-    else box.x -= 8;
+    }
   }
-  return box;
+  return fallback ?? { x: points[0]?.x ?? 0, y: points[0]?.y ?? 0, width, height };
 }
 
 function routeHits(points: { x: number; y: number }[], box: { x: number; y: number; width: number; height: number }) {
@@ -2589,9 +2801,9 @@ function isFlow(value: unknown): value is Flow {
   return true;
 }
 
-const SHARED_NUMBER = /(sequencing|warehouse):(?:LV|SB|X):/g;
+const SHARED_NUMBER = /(sequencing|warehouse|kitting):(?:LV|SB|X):/g;
 
-/** Sequencing and a warehouse are one symbol per number, whichever packaging uses it. */
+/** Sequencing, a warehouse, and a kit are one symbol per number, whichever packaging uses it. */
 export function canonicalizeSequencers(doc: MifaDocument): MifaDocument {
   const rewrite = (id: string) => id.replace(SHARED_NUMBER, "$1:");
   const remap = <T>(record: Record<string, T> | undefined): Record<string, T> | undefined => {

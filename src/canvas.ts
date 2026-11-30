@@ -63,7 +63,7 @@ export function nodeMatches(flow: Flow, id: string) {
   if (kind === "dock") return flow.dock.trim() === rest;
   if (kind === "buffer") return flow.unloadingBuffer && flow.bufferNumber.trim() === packed.number && pack === packed.pack;
   if (kind === "warehouse") return flow.warehouse.trim() === sequencerNumber(rest);
-  if (kind === "kitting") return !flow.direct && flow.kitting && flow.kitNumber.trim() === packed.number && pack === packed.pack;
+  if (kind === "kitting") return !flow.direct && flow.kitting && flow.kitNumber.trim() === sequencerNumber(rest);
   if (kind === "sequencing") return !flow.direct && flow.sequencing && flow.sequencingNumber.trim() === sequencerNumber(rest);
   if (kind === "line") return flow.productionLine.trim() === rest;
   if (kind === "empties") return flow.emptiesStore.trim() === packed.number && pack === packed.pack;
@@ -141,8 +141,7 @@ function absorb(flow: Flow, id: string): Flow {
   } else if (kind === "kitting") {
     next.kitting = true;
     next.direct = false;
-    next.kitNumber = packed.number;
-    applyPack();
+    next.kitNumber = sequencerNumber(rest);
   } else if (kind === "sequencing") {
     next.sequencing = true;
     next.direct = false;
@@ -228,7 +227,7 @@ function nodeIdFor(flow: Flow, stamp: StampId) {
   if (stamp === "dock") return `dock:${flow.dock.trim()}`;
   if (stamp === "buffer") return `buffer:${pack}:${flow.bufferNumber.trim()}`;
   if (stamp === "warehouse" || stamp === "supermarket") return `warehouse:${flow.warehouse.trim()}`;
-  if (stamp === "kitting") return `kitting:${pack}:${flow.kitNumber.trim()}`;
+  if (stamp === "kitting") return `kitting:${flow.kitNumber.trim()}`;
   if (stamp === "sequencing") return `sequencing:${flow.sequencingNumber.trim()}`;
   if (stamp === "production") return `line:${flow.productionLine.trim()}`;
   if (stamp === "empties") return `empties:${pack}:${flow.emptiesStore.trim()}`;

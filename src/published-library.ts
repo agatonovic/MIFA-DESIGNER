@@ -492,23 +492,23 @@ const PUBLISHED_ARCHIVE = {
               },
               {
                 "id": "mark-weg6lh",
-                "name": "transfert by Truck",
+                "name": "Truck, small boxes full",
                 "symbol": "rectangle",
-                "x": 272,
-                "y": 192,
+                "x": 280,
+                "y": 200,
                 "width": 80,
-                "height": 28,
-                "artwork": "materials-truck-transfer"
+                "height": 27,
+                "artwork": "materials-truck-sb-full"
               },
               {
                 "id": "mark-0i8g1q",
-                "name": "transfert by Truck",
+                "name": "Truck, small boxes full",
                 "symbol": "rectangle",
-                "x": 403,
-                "y": 192,
+                "x": 400,
+                "y": 200,
                 "width": 80,
-                "height": 28,
-                "artwork": "materials-truck-transfer",
+                "height": 27,
+                "artwork": "materials-truck-sb-full",
                 "flip": true
               },
               {
@@ -811,13 +811,13 @@ const PUBLISHED_ARCHIVE = {
               },
               {
                 "id": "mark-hco5t6",
-                "name": "transfert by Truck",
+                "name": "Truck, small boxes full",
                 "symbol": "rectangle",
                 "x": 1200,
-                "y": 239,
+                "y": 240,
                 "width": 80,
-                "height": 28,
-                "artwork": "materials-truck-transfer",
+                "height": 27,
+                "artwork": "materials-truck-sb-full",
                 "flip": true
               },
               {
@@ -896,7 +896,7 @@ const PUBLISHED_ARCHIVE = {
                 "id": "mark-y9v8ae",
                 "name": "Small Boxes delivered by Forklift full",
                 "symbol": "rectangle",
-                "x": 1289,
+                "x": 1291,
                 "y": 222,
                 "width": 58,
                 "height": 23,
@@ -1201,19 +1201,19 @@ const PUBLISHED_ARCHIVE = {
               },
               {
                 "id": "mark-luwfps",
-                "name": "transfert by Truck",
+                "name": "Truck, small boxes full",
                 "symbol": "rectangle",
-                "x": 1984,
-                "y": 253,
+                "x": 2000,
+                "y": 256,
                 "width": 80,
-                "height": 28,
-                "artwork": "materials-truck-transfer"
+                "height": 27,
+                "artwork": "materials-truck-sb-full"
               },
               {
                 "id": "mark-5con48",
                 "name": "Small Boxes delivered by Forklift full",
                 "symbol": "rectangle",
-                "x": 1904,
+                "x": 1911,
                 "y": 237,
                 "width": 58,
                 "height": 23,
@@ -1291,13 +1291,13 @@ const PUBLISHED_ARCHIVE = {
               },
               {
                 "id": "mark-00bs3n",
-                "name": "transfert by Truck",
+                "name": "Truck, large volume full",
                 "symbol": "rectangle",
-                "x": 1200,
+                "x": 1208,
                 "y": 464,
                 "width": 80,
-                "height": 28,
-                "artwork": "materials-truck-transfer",
+                "height": 27,
+                "artwork": "materials-truck-lv-full",
                 "flip": true
               },
               {
@@ -1324,7 +1324,7 @@ const PUBLISHED_ARCHIVE = {
                 "id": "mark-8lrywf",
                 "name": "Big Container delivered by Forklift full",
                 "symbol": "rectangle",
-                "x": 1293.5,
+                "x": 1296.5,
                 "y": 440,
                 "width": 53,
                 "height": 24,
@@ -1423,13 +1423,13 @@ const PUBLISHED_ARCHIVE = {
               },
               {
                 "id": "mark-64pxf5",
-                "name": "transfert by Truck",
+                "name": "Truck, large volume full",
                 "symbol": "rectangle",
-                "x": 1976,
+                "x": 1984,
                 "y": 464,
                 "width": 80,
-                "height": 28,
-                "artwork": "materials-truck-transfer"
+                "height": 27,
+                "artwork": "materials-truck-lv-full"
               },
               {
                 "id": "mark-5xm2un",
@@ -1512,13 +1512,13 @@ const PUBLISHED_ARCHIVE = {
               },
               {
                 "id": "mark-7m6z0r",
-                "name": "transfert by Truck",
+                "name": "Truck, small boxes full",
                 "symbol": "rectangle",
                 "x": 1232,
-                "y": 976,
+                "y": 984,
                 "width": 80,
-                "height": 28,
-                "artwork": "materials-truck-transfer",
+                "height": 27,
+                "artwork": "materials-truck-sb-full",
                 "flip": true
               },
               {
@@ -1568,13 +1568,13 @@ const PUBLISHED_ARCHIVE = {
               },
               {
                 "id": "mark-6f2ffr",
-                "name": "transfert by Truck",
+                "name": "Truck, small boxes full",
                 "symbol": "rectangle",
-                "x": 2152,
-                "y": 288,
+                "x": 2128,
+                "y": 296,
                 "width": 80,
-                "height": 28,
-                "artwork": "materials-truck-transfer"
+                "height": 27,
+                "artwork": "materials-truck-sb-full"
               },
               {
                 "id": "mark-1t866c",
@@ -1603,13 +1603,13 @@ const PUBLISHED_ARCHIVE = {
               },
               {
                 "id": "mark-pllg2o",
-                "name": "transfert by Truck",
+                "name": "Truck, small boxes full",
                 "symbol": "rectangle",
                 "x": 1240,
-                "y": 1351,
+                "y": 1352,
                 "width": 80,
-                "height": 28,
-                "artwork": "materials-truck-transfer",
+                "height": 27,
+                "artwork": "materials-truck-sb-full",
                 "flip": true
               },
               {
@@ -1964,13 +1964,13 @@ const PUBLISHED_ARCHIVE = {
               },
               {
                 "id": "mark-vg1ww4",
-                "name": "transfert by Truck",
+                "name": "Truck, large volume full",
                 "symbol": "rectangle",
                 "x": 1240,
-                "y": 1494,
+                "y": 1496,
                 "width": 80,
-                "height": 28,
-                "artwork": "materials-truck-transfer",
+                "height": 27,
+                "artwork": "materials-truck-lv-full",
                 "flip": true
               },
               {
@@ -3138,9 +3138,9 @@ const PUBLISHED_ARCHIVE = {
                 "name": "STOCK\n1 day\n",
                 "symbol": "rectangle",
                 "x": 2744,
-                "y": 2177,
+                "y": 2176,
                 "width": 32,
-                "height": 15,
+                "height": 18,
                 "shape": "text",
                 "font": 9,
                 "leading": 0.65
@@ -3309,23 +3309,23 @@ const PUBLISHED_ARCHIVE = {
               },
               {
                 "id": "mark-zfddwl",
-                "name": "transfert by Truck",
+                "name": "Truck, mixed full",
                 "symbol": "rectangle",
-                "x": 538,
-                "y": 448,
+                "x": 544,
+                "y": 456,
                 "width": 80,
-                "height": 28,
-                "artwork": "materials-truck-transfer"
+                "height": 27,
+                "artwork": "materials-truck-mixed-full"
               },
               {
                 "id": "mark-gj5h9v",
-                "name": "transfert by Truck",
+                "name": "Truck, mixed full",
                 "symbol": "rectangle",
-                "x": 656,
+                "x": 664,
                 "y": 544,
                 "width": 80,
-                "height": 28,
-                "artwork": "materials-truck-transfer"
+                "height": 27,
+                "artwork": "materials-truck-mixed-full"
               },
               {
                 "id": "mark-ce0gh4",
@@ -3364,13 +3364,13 @@ const PUBLISHED_ARCHIVE = {
               },
               {
                 "id": "mark-yw239s",
-                "name": "transfert by Truck",
+                "name": "Truck, large volume full",
                 "symbol": "rectangle",
-                "x": 2297,
+                "x": 2288,
                 "y": 2648,
                 "width": 80,
-                "height": 28,
-                "artwork": "materials-truck-transfer",
+                "height": 27,
+                "artwork": "materials-truck-lv-full",
                 "flip": true
               },
               {
@@ -3638,13 +3638,13 @@ const PUBLISHED_ARCHIVE = {
               },
               {
                 "id": "mark-n8fb3m",
-                "name": "transfert by Truck",
+                "name": "Truck, small boxes full",
                 "symbol": "rectangle",
-                "x": 2296,
-                "y": 2425,
+                "x": 2288,
+                "y": 2424,
                 "width": 80,
-                "height": 28,
-                "artwork": "materials-truck-transfer",
+                "height": 27,
+                "artwork": "materials-truck-sb-full",
                 "flip": true
               },
               {
@@ -3830,13 +3830,13 @@ const PUBLISHED_ARCHIVE = {
               },
               {
                 "id": "mark-7mjpne",
-                "name": "transfert by Truck",
+                "name": "Truck, mixed full",
                 "symbol": "rectangle",
-                "x": 456,
-                "y": 568,
+                "x": 464,
+                "y": 576,
                 "width": 80,
-                "height": 28,
-                "artwork": "materials-truck-transfer"
+                "height": 27,
+                "artwork": "materials-truck-mixed-full"
               }
             ],
             "sizes": {},
@@ -3962,7 +3962,7 @@ const PUBLISHED_ARCHIVE = {
                 "y": 0,
                 "from": {
                   "side": "e",
-                  "at": 206
+                  "at": 208
                 },
                 "to": {
                   "side": "w",
@@ -4051,7 +4051,7 @@ const PUBLISHED_ARCHIVE = {
                 "y": 0,
                 "from": {
                   "side": "e",
-                  "at": 253
+                  "at": 248
                 },
                 "to": {
                   "side": "w",
@@ -4060,7 +4060,7 @@ const PUBLISHED_ARCHIVE = {
                 "corners": [
                   {
                     "x": 1344,
-                    "y": 253
+                    "y": 248
                   },
                   {
                     "x": 1344,
@@ -4129,8 +4129,14 @@ const PUBLISHED_ARCHIVE = {
                 },
                 "to": {
                   "side": "w",
-                  "at": 267
+                  "at": 264
                 },
+                "corners": [
+                  {
+                    "x": 1888,
+                    "y": 264
+                  }
+                ],
                 "shaped": true
               },
               "link-nd63e5": {
@@ -4181,8 +4187,14 @@ const PUBLISHED_ARCHIVE = {
                 },
                 "to": {
                   "side": "w",
-                  "at": 478
+                  "at": 472
                 },
+                "corners": [
+                  {
+                    "x": 1840,
+                    "y": 472
+                  }
+                ],
                 "shaped": true
               },
               "link-2s1q99": {
@@ -4216,7 +4228,7 @@ const PUBLISHED_ARCHIVE = {
                 "y": 0,
                 "from": {
                   "side": "e",
-                  "at": 476
+                  "at": 472
                 },
                 "to": {
                   "side": "w",
@@ -4304,7 +4316,7 @@ const PUBLISHED_ARCHIVE = {
                 "y": 0,
                 "from": {
                   "side": "e",
-                  "at": 1365
+                  "at": 1360
                 },
                 "to": {
                   "side": "w",
@@ -4330,7 +4342,7 @@ const PUBLISHED_ARCHIVE = {
                 "y": 0,
                 "from": {
                   "side": "e",
-                  "at": 1508
+                  "at": 1504
                 },
                 "to": {
                   "side": "w",
@@ -4339,7 +4351,7 @@ const PUBLISHED_ARCHIVE = {
                 "corners": [
                   {
                     "x": 1344,
-                    "y": 1508
+                    "y": 1504
                   },
                   {
                     "x": 1344,
@@ -4425,7 +4437,7 @@ const PUBLISHED_ARCHIVE = {
                 "y": 0,
                 "from": {
                   "side": "e",
-                  "at": 478
+                  "at": 472
                 },
                 "to": {
                   "side": "w",
@@ -4461,7 +4473,7 @@ const PUBLISHED_ARCHIVE = {
                 "y": 0,
                 "from": {
                   "side": "e",
-                  "at": 990
+                  "at": 992
                 },
                 "to": {
                   "side": "w",
@@ -4816,7 +4828,7 @@ const PUBLISHED_ARCHIVE = {
                 "y": 0,
                 "from": {
                   "side": "e",
-                  "at": 2660
+                  "at": 2656
                 },
                 "to": {
                   "side": "w",
@@ -4842,7 +4854,7 @@ const PUBLISHED_ARCHIVE = {
                 "y": 0,
                 "from": {
                   "side": "e",
-                  "at": 2440
+                  "at": 2432
                 },
                 "to": {
                   "side": "w",
@@ -9037,7 +9049,7 @@ export function publishedLibrary(): Archive {
 
 /** Bump a sheet when the copy already saved in a browser should be replaced once. */
 const SHIPPED_REVISION: Record<string, number> = {
-  "mifa-ga-melfi": 6,
+  "mifa-ga-melfi": 7,
   "mifa-table-layout": 1,
   "mifa-stephan": 2,
 };

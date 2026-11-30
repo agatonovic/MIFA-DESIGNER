@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { connectSymbols, linkNodes, omitSymbols, placeSymbol } from "./canvas";
-import { addLineCorner, arrange, arrowOnScreen, arrowSeat, arrowTowardScreen, cornerArrowHeads, bendFromCorner, bendFromMove, bindFlowLine, bindFlowSymbol, bindTarget, blankFlow, buildSheet, canonicalizeSequencers, centerPortsOnMove, dragLineCorner, edgeRoute, routeBetweenSides, routeToward, pinOpenRoutes, emptyDocument, exampleDocument, fieldForConnection, fieldForNode, boxForPercent, clampFont, flowStory, lockToCenter, movePlaced, nestHosts, nextQuarter, paintLayers, orderedIds, containerOf, lineMarkBox, marqueeHits, setLayerLock, symbolPercent, parseMifaDocument, replacedMark, pathForFlows, previewPath, quarterBox, removeLineCorner, placeTextFrame, rangeBold, resizeBox, resizeMembers, resizeSheet, runsText, scaleTextRange, styleTextRange, textFrameSize, textRuns, scaledBox, pasteOrigin, pasteShift, straightMove, unionBox, scaledSymbol, seatLineIcon, slideLineEnd, straightenConnection, strokeAround, unlockNodes, type SheetNode } from "./document";
+import { addLineCorner, arrange, arrivalFans, arrowOnScreen, arrowSeat, arrowTowardScreen, cornerArrowHeads, bendFromCorner, bendFromMove, bindFlowLine, bindFlowSymbol, bindTarget, blankFlow, buildSheet, canonicalizeSequencers, centerPortsOnMove, dragLineCorner, edgeRoute, routeBetweenSides, routeToward, pinOpenRoutes, emptyDocument, exampleDocument, fieldForConnection, fieldForNode, boxForPercent, clampFont, flowStory, lockToCenter, movePlaced, nestHosts, nextQuarter, paintLayers, orderedIds, containerOf, lineMarkBox, marqueeHits, setLayerLock, symbolPercent, parseMifaDocument, replacedMark, pathForFlows, previewPath, previewVisible, quarterBox, removeLineCorner, placeTextFrame, rangeBold, resizeBox, resizeMembers, resizeSheet, runsText, scaleTextRange, styleTextRange, textFrameSize, textRuns, scaledBox, pasteOrigin, pasteShift, straightMove, unionBox, scaledSymbol, seatLineIcon, slideLineEnd, straightenConnection, strokeAround, unlockNodes, type SheetNode } from "./document";
 import { documentToWorkbook, workbookToDocument } from "./excel";
 import { ART_BY_ID, SYMBOL_ART, artBounds, artBox, forkliftWheel, iconArtBox, transportArtwork } from "./symbol-art";
 import { BATCH_COLORS, carriedCellStroke, productionLineMetrics, SEQUENCE_COLORS } from "./symbol-shape";
@@ -77,6 +77,31 @@ describe("MIFA sheet built from the flow register", () => {
     const path = previewPath(sheet, supplier.id);
     expect(path.nodes.has(hosts.get(note.id)!)).toBe(true);
     expect(path.nodes.has(hosts.get(frame.id)!)).toBe(true);
+    const boxes = [
+      ...sheet.nodes.map((node) => ({ id: node.id, x: node.x, y: node.y, width: node.width, height: node.height })),
+      frame,
+      note,
+      loose,
+    ];
+    expect(previewVisible(note.id, "node", path, boxes)).toBe(true);
+    expect(previewVisible(frame.id, "node", path, boxes)).toBe(true);
+    expect(previewVisible(loose.id, "node", path, boxes)).toBe(false);
+  });
+
+  it("keeps a symbol on the preview path solid when it sits inside a larger shape", () => {
+    const boxes = [
+      { id: "building", x: 0, y: 0, width: 400, height: 300 },
+      { id: "truck", x: 40, y: 40, width: 80, height: 30 },
+      { id: "label", x: 50, y: 44, width: 20, height: 10 },
+      { id: "other", x: 500, y: 40, width: 40, height: 20 },
+    ];
+    const path = { nodes: new Set(["truck"]), edges: new Set(["link"]) };
+    expect(previewVisible("truck", "node", path, boxes)).toBe(true);
+    expect(previewVisible("label", "node", path, boxes)).toBe(true);
+    expect(previewVisible("building", "node", path, boxes)).toBe(false);
+    expect(previewVisible("other", "node", path, boxes)).toBe(false);
+    expect(previewVisible("link", "edge", path, boxes)).toBe(true);
+    expect(previewVisible("other-link", "edge", path, boxes)).toBe(false);
   });
 
   it("continues from the hovered symbol to the line and then back", () => {
@@ -126,6 +151,169 @@ describe("MIFA sheet built from the flow register", () => {
     expect(hit).toBeUndefined();
   });
 
+  it("puts a new flow on its own row so its symbols stay clear of the rows above", () => {
+    const third = blankFlow("3");
+    third.id = "f-extra";
+    Object.assign(third, {
+      building: "Outbound",
+      packaging: "SB",
+      supplier: "Text",
+      dock: "2",
+      transportTruck: "Truck",
+      warehouse: "3",
+      transportToWarehouse: "Forklift",
+    });
+    const laid = buildSheet({ ...doc, flows: [doc.flows[1], doc.flows[0], third] });
+    const box = (label: string) => laid.nodes.find((node) => node.label === label)!;
+    const dock1 = box("Dock 1");
+    const dock2 = box("Dock 2");
+    const wh2 = box("WH 2");
+    const wh3 = box("WH 3");
+    const seq = box("Seq 1");
+    const text = box("Text");
+    expect(dock2.y).toBeGreaterThan(dock1.y + dock1.height);
+    expect(wh3.y).toBeGreaterThan(wh2.y + wh2.height);
+    expect(Math.abs(wh3.x - wh2.x)).toBeLessThan(8);
+    expect(text.y).toBeGreaterThan(box("Supplier").y + box("Supplier").height);
+    expect(wh2.y).toBeLessThan(seq.y + seq.height);
+    expect(seq.y).toBeLessThan(wh2.y + wh2.height);
+    const overlaps = laid.nodes.some((node, index) =>
+      laid.nodes.some(
+        (other, otherIndex) =>
+          otherIndex > index &&
+          node.x < other.x + other.width &&
+          node.x + node.width > other.x &&
+          node.y < other.y + other.height &&
+          node.y + node.height > other.y,
+      ),
+    );
+    expect(overlaps).toBe(false);
+    const crosses = laid.edges.some((edge) => {
+      const from = laid.nodes.find((node) => node.id === edge.from)!;
+      const to = laid.nodes.find((node) => node.id === edge.to)!;
+      const route = edgeRoute(from, to);
+      return route.points.slice(0, -1).some((point, index) => {
+        const next = route.points[index + 1];
+        const x1 = Math.min(point.x, next.x);
+        const x2 = Math.max(point.x, next.x);
+        const y1 = Math.min(point.y, next.y);
+        const y2 = Math.max(point.y, next.y);
+        return laid.nodes.some((node) => {
+          if (node.id === from.id || node.id === to.id || node.kind === "line") return false;
+          const left = Math.max(x1, node.x + 4);
+          const right = Math.min(x2, node.x + node.width - 4);
+          const top = Math.max(y1, node.y + 4);
+          const bottom = Math.min(y2, node.y + node.height - 4);
+          return right - left > 8 && bottom - top > 8;
+        });
+      });
+    });
+    expect(crosses).toBe(false);
+  });
+
+  it("keeps the truck and the forklift apart when two flows share a dock", () => {
+    const third = blankFlow("3");
+    third.id = "f-share";
+    Object.assign(third, { building: "Outbound", packaging: "SB", supplier: "Boxes2", dock: "1", transportTruck: "Truck" });
+    const first = { ...doc.flows[1], supplier: "Boxes", dock: "2", warehouse: "1" };
+    const second = { ...doc.flows[0], supplier: "Containers", warehouse: "1", kitting: true, kitNumber: "1", sequencing: false };
+    const laid = buildSheet({ ...doc, flows: [first, second, third] });
+    const taken = laid.nodes.map((node) => ({ x: node.x, y: node.y, width: node.width, height: node.height }));
+    const seats: { edge: string; x: number; y: number; width: number; height: number }[] = [];
+    for (const edge of laid.edges) {
+      const part = edge.label.split(" · ").map((item) => item.trim()).find((item) => transportArtwork(item));
+      if (!part) continue;
+      const from = laid.nodes.find((node) => node.id === edge.from)!;
+      const to = laid.nodes.find((node) => node.id === edge.to)!;
+      const route = edgeRoute(from, to);
+      const others = laid.edges.filter((item) => item.id !== edge.id).flatMap((item) => {
+        const start = laid.nodes.find((node) => node.id === item.from)!;
+        const end = laid.nodes.find((node) => node.id === item.to)!;
+        return edgeRoute(start, end).points.slice(0, -1).map((point, index) => {
+          const next = edgeRoute(start, end).points[index + 1];
+          return {
+            x: Math.min(point.x, next.x) - 1,
+            y: Math.min(point.y, next.y) - 1,
+            width: Math.max(2, Math.abs(next.x - point.x) + 2),
+            height: Math.max(2, Math.abs(next.y - point.y) + 2),
+          };
+        });
+      });
+      const seat = seatLineIcon(route.points, iconArtBox(transportArtwork(part)!), 0, 1, [...taken, ...others]);
+      seats.push({ edge: `${from.label}->${to.label}`, ...seat });
+      taken.push(seat);
+    }
+    const hit = seats.some((seat, index) =>
+      seats.some(
+        (other, otherIndex) =>
+          otherIndex > index && seat.x < other.x + other.width && seat.x + seat.width > other.x && seat.y < other.y + other.height && seat.y + seat.height > other.y,
+      ),
+    );
+    expect(hit).toBe(false);
+    const truck = seats.find((seat) => seat.edge === "Containers->Dock 1")!;
+    const forklift = seats.find((seat) => seat.edge === "Dock 1->WH 1")!;
+    expect(forklift.x).toBeGreaterThan(truck.x + truck.width);
+    const crosses = laid.edges.some((edge) => {
+      const from = laid.nodes.find((node) => node.id === edge.from)!;
+      const to = laid.nodes.find((node) => node.id === edge.to)!;
+      const route = edgeRoute(from, to);
+      return route.points.slice(0, -1).some((point, index) => {
+        const next = route.points[index + 1];
+        const x1 = Math.min(point.x, next.x);
+        const x2 = Math.max(point.x, next.x);
+        const y1 = Math.min(point.y, next.y);
+        const y2 = Math.max(point.y, next.y);
+        return laid.nodes.some((node) => {
+          if (node.id === from.id || node.id === to.id || node.kind === "line") return false;
+          const left = Math.max(x1, node.x + 4);
+          const right = Math.min(x2, node.x + node.width - 4);
+          const top = Math.max(y1, node.y + 4);
+          const bottom = Math.min(y2, node.y + node.height - 4);
+          return right - left > 8 && bottom - top > 8;
+        });
+      });
+    });
+    expect(crosses).toBe(false);
+  });
+
+  it("gives each arrow its own place when several flows reach one warehouse", () => {
+    const third = blankFlow("3");
+    third.id = "f-share";
+    Object.assign(third, { building: "Outbound", packaging: "SB", supplier: "Boxes2", dock: "3", transportTruck: "forklift", warehouse: "1", transportToWarehouse: "Forklift" });
+    const first = { ...doc.flows[1], supplier: "Boxes", dock: "2", warehouse: "1" };
+    const second = { ...doc.flows[0], supplier: "Containers", warehouse: "1", kitting: true, kitNumber: "1", sequencing: false };
+    const laid = buildSheet({ ...doc, flows: [first, second, third] });
+    const node = (id: string) => laid.nodes.find((item) => item.id === id)!;
+    const fans = arrivalFans(laid.edges.map((edge) => ({ id: edge.id, from: node(edge.from), to: node(edge.to) })));
+    const into = laid.edges.filter((edge) => node(edge.to).label === "WH 1");
+    const routes = into.map((edge) => {
+      const from = node(edge.from);
+      const to = node(edge.to);
+      const avoid = laid.nodes.filter((item) => item.id !== from.id && item.id !== to.id && item.kind !== "line");
+      const route = edgeRoute(from, to, undefined, 0, laid, fans.get(edge.id) ?? 0, avoid);
+      return { from: from.label, route };
+    });
+    expect(routes.length).toBeGreaterThanOrEqual(3);
+    const tips = routes.map((item) => item.route.points[item.route.points.length - 1]);
+    for (let i = 0; i < tips.length; i += 1) {
+      for (let j = i + 1; j < tips.length; j += 1) {
+        expect(Math.hypot(tips[i].x - tips[j].x, tips[i].y - tips[j].y)).toBeGreaterThan(16);
+      }
+    }
+    expect(routes.every((item) => item.route.to.side === "w")).toBe(true);
+    const straight = routes.find((item) => item.from === "Dock 1")!;
+    expect(straight.route.points).toHaveLength(2);
+    const corners = routes.flatMap((item) => cornerArrowHeads(item.route.points, true));
+    for (let i = 0; i < corners.length; i += 1) {
+      for (let j = i + 1; j < corners.length; j += 1) {
+        expect(Math.hypot(corners[i].x - corners[j].x, corners[i].y - corners[j].y)).toBeGreaterThan(16);
+      }
+    }
+    const dock = laid.nodes.find((item) => item.label === "Dock 1")!;
+    const onDock = corners.some((corner) => corner.x > dock.x && corner.x < dock.x + dock.width && corner.y > dock.y && corner.y < dock.y + dock.height);
+    expect(onDock).toBe(false);
+  });
+
   it("opens a second dock when one flow changes number, and reconnects that flow", () => {
     const laid = buildSheet({
       ...doc,
@@ -165,6 +353,38 @@ describe("MIFA sheet built from the flow register", () => {
     expect(fieldForConnection("line", "empties", "empty")).toBe("emptiesFromLine");
     expect(fieldForConnection("it", "warehouse", "information")).toBe("trigger");
     expect(fieldForConnection("empties", "emptiesDock", "empty")).toBeNull();
+  });
+
+  it("enters the side of the kit when both flows share the warehouse", () => {
+    const seqFlow = { ...doc.flows[1], id: "f-sb", supplier: "Boxes", warehouse: "2", kitting: false, sequencing: true, sequencingNumber: "1" };
+    const kitFlow = { ...doc.flows[0], id: "f-lv", supplier: "Containers", warehouse: "2", kitting: true, kitNumber: "1", sequencing: false };
+    const laid = buildSheet({ ...doc, flows: [seqFlow, kitFlow], positions: {} });
+    const kit = laid.nodes.find((node) => node.kind === "kitting")!;
+    const warehouse = laid.nodes.find((node) => node.kind === "warehouse")!;
+    const line = laid.nodes.find((node) => node.kind === "line")!;
+    const into = edgeRoute(warehouse, kit);
+    const onward = edgeRoute(kit, line);
+    expect(into.from.side).toBe("s");
+    expect(into.to.side).toBe("w");
+    expect(into.points[0].y).toBeLessThan(into.points[1].y);
+    expect(into.points[into.points.length - 1].x).toBeLessThan(kit.x + kit.width / 2);
+    expect(onward.points).toHaveLength(2);
+    expect(onward.points[0].y).toBeCloseTo(onward.points[1].y);
+  });
+
+  it("uses one kit symbol when both flows share the number", () => {
+    const both = {
+      ...doc,
+      flows: doc.flows.map((flow) => ({ ...flow, direct: false, kitting: true, kitNumber: "1", sequencing: false })),
+      positions: { "kitting:LV:1": { x: 420, y: 260 }, "kitting:SB:1": { x: 60, y: 60 } },
+    };
+    const laid = buildSheet(canonicalizeSequencers(both));
+    const kits = laid.nodes.filter((node) => node.kind === "kitting");
+    expect(kits).toHaveLength(1);
+    expect(kits[0]?.id).toBe("kitting:1");
+    expect(kits[0]?.label).toBe("Kit 1");
+    expect(kits[0]?.flowIds.sort()).toEqual(["f-lv", "f-sb"]);
+    expect(kits[0]?.x).toBe(420);
   });
 
   it("uses one sequencing symbol when both flows share the number", () => {
@@ -422,6 +642,10 @@ describe("MIFA sheet built from the flow register", () => {
     expect(largeBox.width).toBeGreaterThan(smallBox.width * 3);
     expect(largeBox.height).toBeGreaterThan(smallBox.height * 3);
     expect(carriedCellStroke(ART_BY_ID["materials-truck-sb-full"])).toBeNull();
+    const boxes = ART_BY_ID["materials-truck-sb-full"].paths.filter((path) => path.fill === "#00ff00");
+    expect(boxes).toHaveLength(10);
+    expect(ART_BY_ID["materials-truck-sb-full"].paths.some((path) => path.fill === null && path.d.startsWith("M 41944.0 41944.0L 221505.8"))).toBe(true);
+    expect(ART_BY_ID["materials-truck-sb-empty"].paths.filter((path) => path.fill === "#ffffff" && path.width === 11000)).toHaveLength(10);
   });
 
   it("seats a transport icon on the straight run and keeps the stroke out of it", () => {

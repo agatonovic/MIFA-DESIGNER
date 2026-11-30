@@ -27,6 +27,7 @@ import {
   movePlaced,
   lockToCenter,
   unlockNodes,
+  arrivalFans,
   edgeRoute,
   routeBetweenSides,
   routeToward,
@@ -55,7 +56,7 @@ import {
   textRuns,
   nextQuarter,
   flowStory,
-  nestHosts,
+  previewVisible,
   marqueeHits,
   containerOf,
   orderedIds,
@@ -342,7 +343,20 @@ export function MifaDesigner() {
   const layers = paintLayers([...sheet.nodes.map((node) => node.id), ...marks.map((mark) => mark.id)], doc.stack);
   const visibleEdges = [...sheet.edges, ...drawnEdges];
   const lanes = laneMap(visibleEdges);
-  const lineIcons = iconsOnLines(doc, visibleEdges, nodeBox, lanes, sheet);
+  const fans = arrivalFans(
+    visibleEdges.flatMap((edge) => {
+      const from = nodeBox(edge.from);
+      const to = nodeBox(edge.to);
+      if (!from || !to) return [];
+      return [{ id: edge.id, from, to, bend: doc.bends?.[edge.id], lane: lanes.get(edge.id) ?? 0 }];
+    }),
+    sheet,
+  );
+  const lineIcons = iconsOnLines(doc, visibleEdges, nodeBox, lanes, fans, sheet, sheet.nodes);
+  function shownRoute(edgeId: string, from: SheetNode, to: SheetNode) {
+    const avoid = sheet.nodes.filter((node) => node.id !== from.id && node.id !== to.id && node.kind !== "line");
+    return edgeRoute(from, to, doc.bends?.[edgeId], lanes.get(edgeId) ?? 0, sheet, fans.get(edgeId) ?? 0, avoid);
+  }
   boxesRef.current = [
     ...sheet.nodes.map((node) => ({ id: node.id, x: node.x, y: node.y, width: node.width, height: node.height })),
     ...marks.map((mark) => ({
@@ -1183,7 +1197,7 @@ export function MifaDesigner() {
     const from = nodeBox(edge.from);
     const to = nodeBox(edge.to);
     if (!from || !to) return "end" as const;
-    return arrowTowardScreen(edgeRoute(from, to, doc.bends?.[edge.id], lanes.get(edge.id) ?? 0, sheet).points);
+    return arrowTowardScreen(shownRoute(edge.id, from, to).points);
   }
 
   function lookOf(edge: SheetEdge) {
@@ -1256,7 +1270,7 @@ export function MifaDesigner() {
     const from = edge && nodeBox(edge.from);
     const to = edge && nodeBox(edge.to);
     if (!from || !to) return [];
-    return edgeRoute(from, to, doc.bends?.[edgeId], 0, sheet).corners;
+    return shownRoute(edgeId, from, to).corners;
   }
 
   function editLine(edgeId: string, produce: (from: SheetNode, to: SheetNode, bend: LineBend | undefined) => LineBend | null) {
@@ -1315,7 +1329,7 @@ export function MifaDesigner() {
     const from = edge && nodeBox(edge.from);
     const to = edge && nodeBox(edge.to);
     if (!edge || !from || !to) return;
-    const route = edgeRoute(from, to, doc.bends?.[edgeId], lanes.get(edgeId) ?? 0, sheet);
+    const route = shownRoute(edgeId, from, to);
     const bend = routeBetweenSides(from, to, which === "from" ? side : route.from.side, which === "to" ? side : route.to.side);
     commit((current) => ({ ...current, bends: { ...current.bends, [edgeId]: bend } }));
     setSelectedEdgeId(edgeId);
@@ -1432,7 +1446,7 @@ export function MifaDesigner() {
       bendRef.current = null;
       const from = edge && nodeBox(edge.from);
       const to = edge && nodeBox(edge.to);
-      if (from && to && edgeRoute(from, to, doc.bends?.[id]).corners.length > index) editLine(id, (start, end, bend) => removeLineCorner(start, end, bend, index));
+      if (from && to && shownRoute(id, from, to).corners.length > index) editLine(id, (start, end, bend) => removeLineCorner(start, end, bend, index));
       setSelectedEdgeId(id);
       setSelectedNodeId(null);
       setGroup([]);
@@ -1646,7 +1660,6 @@ export function MifaDesigner() {
     panDrag.current = { x: event.clientX, y: event.clientY, panX: viewRef.current.pan.x, panY: viewRef.current.pan.y };
   }
 
-  const nestHost = nestHosts(boxesRef.current.filter((box) => !box.id.startsWith("icon:")));
   const layerParent = containerOf(boxesRef.current);
   const nodeById = new Map(sheet.nodes.map((node) => [node.id, node]));
   const edgeById = new Map(visibleEdges.map((edge) => [edge.id, edge]));
@@ -1687,11 +1700,7 @@ export function MifaDesigner() {
   concealedRef.current = concealed;
   function opacityFor(kind: "node" | "edge", id: string) {
     if (pieceHidden(kind, id)) return 0;
-    if (!activePath) return 1;
-    const host = kind === "node" ? nestHost.get(id) : undefined;
-    if (host) return activePath.nodes.has(host) || activePath.edges.has(host) ? 1 : 0.05;
-    const onPath = kind === "node" ? activePath.nodes.has(id) : activePath.edges.has(id);
-    return onPath ? 1 : 0.05;
+    return previewVisible(id, kind, activePath, boxesRef.current.filter((box) => !box.id.startsWith("icon:"))) ? 1 : 0.05;
   }
 
   async function copyShare(permission: "preview" | "edit") {
@@ -2512,7 +2521,7 @@ export function MifaDesigner() {
                 const from = nodeBox(edge.from);
                 const to = nodeBox(edge.to);
               if (!from || !to) return null;
-                const route = edgeRoute(from, to, doc.bends?.[edge.id], lanes.get(edge.id) ?? 0, sheet);
+                const route = shownRoute(edge.id, from, to);
                 const style = lookOf(edge);
                 const selected = selectedEdgeId === edge.id;
                 const marker = markerId(style.stroke);
@@ -2621,7 +2630,7 @@ export function MifaDesigner() {
                     const lineEnd = selectedEdge && !linkFrom && (item.id === selectedEdge.from || item.id === selectedEdge.to);
                     const fromBox = selectedEdge ? nodeBox(selectedEdge.from) : null;
                     const toBox = selectedEdge ? nodeBox(selectedEdge.to) : null;
-                    const aimed = lineEnd && fromBox && toBox ? edgeRoute(fromBox, toBox, doc.bends?.[selectedEdge.id], lanes.get(selectedEdge.id) ?? 0, sheet) : null;
+                    const aimed = lineEnd && fromBox && toBox ? shownRoute(selectedEdge.id, fromBox, toBox) : null;
                     const hint = lineEnd && item.id === selectedEdge?.from ? "Leave from this side" : lineEnd && item.id === selectedEdge?.to ? "Arrive on this side" : "Draw a line";
                     return (
                     <EdgePorts
@@ -2693,7 +2702,7 @@ export function MifaDesigner() {
                   const from = nodeBox(edge.from);
                   const to = nodeBox(edge.to);
                   if (!from || !to) return [];
-                  const route = edgeRoute(from, to, doc.bends?.[edge.id], lanes.get(edge.id) ?? 0, sheet);
+                  const route = shownRoute(edge.id, from, to);
                   const selected = edge.id === selectedEdgeId;
                   const arrow = lookOf(edge).arrow;
                   const start = route.points[0];
@@ -2830,7 +2839,7 @@ export function MifaDesigner() {
                 const from = nodeBox(edge.from);
                 const to = nodeBox(edge.to);
               if (!from || !to) return null;
-                const route = edgeRoute(from, to, doc.bends?.[edge.id], lanes.get(edge.id) ?? 0, sheet);
+                const route = shownRoute(edge.id, from, to);
                 const textWidth = Math.max(28, caption.length * 6.4 + 12);
               return (
                 <g key={edge.id} transform={`translate(${route.label.x} ${route.label.y})`} style={{ opacity: opacityFor("edge", edge.id), pointerEvents: pieceHidden("edge", edge.id) ? "none" : undefined }}>
@@ -5047,8 +5056,32 @@ function iconSeat(saved: { x: number; y: number; width: number; height: number; 
   return { x: seat.x + (seat.width - saved.width) / 2, y: seat.y + (seat.height - saved.height) / 2, width: saved.width, height: saved.height };
 }
 
-function iconsOnLines(doc: MifaDocument, edges: SheetEdge[], nodeBox: (id: string) => SheetNode | null, lanes: Map<string, number>, page: SheetBox) {
+function iconsOnLines(doc: MifaDocument, edges: SheetEdge[], nodeBox: (id: string) => SheetNode | null, lanes: Map<string, number>, fans: Map<string, number>, page: SheetBox, blocked: SheetNode[] = []) {
   const icons: { id: string; edgeId: string; art: SymbolArt; x: number; y: number; width: number; height: number; flip?: boolean; turn?: QuarterTurn; color?: string }[] = [];
+  const taken: { x: number; y: number; width: number; height: number }[] = blocked.map((box) => ({ x: box.x, y: box.y, width: box.width, height: box.height }));
+  const routes = new Map<string, { x: number; y: number }[]>();
+  for (const edge of edges) {
+    const from = nodeBox(edge.from);
+    const to = nodeBox(edge.to);
+    if (from && to) {
+      const avoid = blocked.filter((node) => node.id !== from.id && node.id !== to.id && node.kind !== "line");
+      routes.set(edge.id, edgeRoute(from, to, doc.bends?.[edge.id], lanes.get(edge.id) ?? 0, page, fans.get(edge.id) ?? 0, avoid).points);
+    }
+  }
+  const strokeBox = (points: { x: number; y: number }[]) => {
+    const boxes: { x: number; y: number; width: number; height: number }[] = [];
+    for (let i = 0; i < points.length - 1; i += 1) {
+      const a = points[i];
+      const b = points[i + 1];
+      boxes.push({
+        x: Math.min(a.x, b.x) - 1,
+        y: Math.min(a.y, b.y) - 1,
+        width: Math.max(2, Math.abs(b.x - a.x) + 2),
+        height: Math.max(2, Math.abs(b.y - a.y) + 2),
+      });
+    }
+    return boxes;
+  };
   for (const edge of edges) {
     const parts = edge.label
       .split(" · ")
@@ -5058,12 +5091,14 @@ function iconsOnLines(doc: MifaDocument, edges: SheetEdge[], nodeBox: (id: strin
     const from = nodeBox(edge.from);
     const to = nodeBox(edge.to);
     if (!from || !to) continue;
-    const route = edgeRoute(from, to, doc.bends?.[edge.id], lanes.get(edge.id) ?? 0, page);
+    const route = { points: routes.get(edge.id) ?? [] };
     parts.forEach((part, index) => {
       const art = transportArtwork(part)!;
       const key = `${edge.id}::${part}`;
       const saved = doc.icons?.[key];
-      const seat = iconSeat(saved, seatLineIcon(route.points, iconArtBox(art), index, parts.length));
+      const others = [...routes.entries()].filter(([id]) => id !== edge.id).flatMap(([, points]) => strokeBox(points));
+      const seat = iconSeat(saved, seatLineIcon(route.points, iconArtBox(art), index, parts.length, [...taken, ...others]));
+      taken.push(seat);
       icons.push({ id: `icon:${key}`, edgeId: edge.id, art, x: seat.x, y: seat.y, width: seat.width, height: seat.height, ...(saved?.flip ? { flip: true } : {}), ...(saved?.turn ? { turn: saved.turn } : {}), ...(saved?.color ? { color: saved.color } : {}) });
     });
   }
