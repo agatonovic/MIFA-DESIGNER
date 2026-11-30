@@ -95,7 +95,7 @@ import {
   type TextRun,
 } from "./document";
 import { downloadWorkbook, FLOW_COLUMNS, FLOW_GROUPS, readWorkbook } from "./excel";
-import { CHAT_LINK_LIMIT, readShareFile, readShareHash, shareFileText, shareLink } from "./share";
+import { openSharedLocation, publishShortLink, readShareFile, shareFileText, shareParams } from "./share";
 import type { LibraryItem } from "./library";
 import { ART_BY_ID, SYMBOL_ART, artBounds, artBox, iconArtBox, transportArtwork, type SymbolArt } from "./symbol-art";
 import { familyDrawings, iconDrawing, libraryDrawings, symbolFamily, type LibraryDrawing } from "./symbol-variations";
@@ -265,6 +265,7 @@ export function MifaDesigner() {
   const sheetRef = useRef<HTMLDivElement>(null);
   const fileRef = useRef<HTMLInputElement>(null);
   const shareRef = useRef<HTMLDivElement>(null);
+  const sharingRef = useRef(false);
   const sharedRef = useRef(false);
   const viewRef = useRef(view);
   const spaceRef = useRef(false);
@@ -393,7 +394,8 @@ export function MifaDesigner() {
     } catch {
       /* start a library from the sheet that is already saved */
     }
-    const sharedPromise = readShareHash(window.location.hash);
+    const shortLink = shareParams(window.location.href);
+    const sharedPromise = openSharedLocation(window.location.href, import.meta.env.BASE_URL);
     let next = stored ? adoptPublished(stored) : legacy ? adoptPublished(createArchive(legacy)) : publishedLibrary();
     try {
       const refreshed = applyShippedUpdates(next, readShippedRevisions(window.localStorage.getItem(SHIPPED_KEY)));
@@ -416,7 +418,7 @@ export function MifaDesigner() {
       if (shared) {
         setMode(shared.mode === "edit" ? "design" : "preview");
         setShareLock(shared.mode === "preview");
-      }
+      } else if (shortLink) setNotice("That link did not open a sheet.");
       setReady(true);
     }).catch(() => {
       if (cancel) return;
@@ -484,7 +486,14 @@ export function MifaDesigner() {
     if (!sharedRef.current && !shareLock) return;
     sharedRef.current = false;
     setShareLock(false);
-    if (window.location.hash.startsWith("#mifa")) window.history.replaceState(null, "", window.location.pathname + window.location.search);
+    const url = new URL(window.location.href);
+    if (url.hash.startsWith("#mifa")) url.hash = "";
+    url.searchParams.delete("s");
+    url.searchParams.delete("k");
+    const search = url.searchParams.toString();
+    const next = `${url.pathname}${search ? `?${search}` : ""}${url.hash}`;
+    const current = `${window.location.pathname}${window.location.search}${window.location.hash}`;
+    if (next !== current) window.history.replaceState(null, "", next);
   }
 
   function applyArchive(next: Archive, switchSheet: boolean) {
@@ -1703,23 +1712,23 @@ export function MifaDesigner() {
     return previewVisible(id, kind, activePath, boxesRef.current.filter((box) => !box.id.startsWith("icon:"))) ? 1 : 0.05;
   }
 
-  function sharePage() {
-    return `${window.location.origin}${window.location.pathname}${window.location.search}`;
-  }
-
   async function copyShare(permission: "preview" | "edit") {
+    if (sharingRef.current) return;
+    sharingRef.current = true;
     setShareOpen(false);
+    setNotice("Making a short link…");
     try {
-      const url = await shareLink(doc, permission, sharePage());
-      if (url.length > 100000) {
-        setNotice("This sheet is too large for a link. Download a share file and attach that.");
-        return;
+      const url = await publishShortLink(doc, permission);
+      try {
+        await navigator.clipboard.writeText(url);
+        setNotice(permission === "preview" ? "Preview link copied." : "Edit link copied.");
+      } catch {
+        setNotice("Could not copy the link.");
       }
-      await navigator.clipboard.writeText(url);
-      const copied = permission === "preview" ? "Preview link copied." : "Edit link copied.";
-      setNotice(url.length > CHAT_LINK_LIMIT ? `${copied} It is long for some chats, so attach a share file there.` : copied);
     } catch {
-      setNotice("Could not copy the link.");
+      setNotice("Could not make a short link from here. Attach a share file instead.");
+    } finally {
+      sharingRef.current = false;
     }
   }
 
@@ -2326,11 +2335,11 @@ export function MifaDesigner() {
               <div className="absolute top-full right-0 z-50 mt-1 w-72 rounded-lg border border-[#d0d7de] bg-white p-1 shadow-lg">
                 <button type="button" className="block w-full rounded-md px-2 py-1.5 text-left hover:bg-[#e8eaed]" onClick={() => void copyShare("preview")}>
                   <span className="block text-sm font-medium">Preview link</span>
-                  <span className="block text-[12px] text-[#5f6368]">Opens the sheet to look at.</span>
+                  <span className="block text-[12px] text-[#5f6368]">A short link. Opens this sheet to look at.</span>
                 </button>
                 <button type="button" className="block w-full rounded-md px-2 py-1.5 text-left hover:bg-[#e8eaed]" onClick={() => void copyShare("edit")}>
                   <span className="block text-sm font-medium">Edit link</span>
-                  <span className="block text-[12px] text-[#5f6368]">Opens the sheet ready to change.</span>
+                  <span className="block text-[12px] text-[#5f6368]">A short link. Opens this sheet ready to change.</span>
                 </button>
                 <button type="button" className="block w-full rounded-md px-2 py-1.5 text-left hover:bg-[#e8eaed]" onClick={downloadShareFile}>
                   <span className="block text-sm font-medium">File for chat</span>
