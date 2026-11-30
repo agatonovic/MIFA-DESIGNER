@@ -348,6 +348,7 @@ export function workbookToDocument(book: XLSX.WorkBook): MifaDocument {
           ...(asText(row[7]).toLowerCase() === "n" ? { placed: false as const } : {}),
           ...(asText(row[7]).toLowerCase() === "y" ? { placed: true as const } : {}),
           ...( /^#[0-9a-fA-F]{6}$/.test(asText(row[8])) && asText(row[8]).toLowerCase() !== "#202124" ? { color: asText(row[8]).toLowerCase() } : {}),
+          ...(ART_BY_ID[asText(row[9])] ? { artwork: asText(row[9]) } : {}),
         };
       }
     }
@@ -410,7 +411,7 @@ export function documentToWorkbook(doc: MifaDocument) {
   XLSX.utils.book_append_sheet(book, XLSX.utils.aoa_to_sheet(routeRows), "Routes");
   XLSX.utils.book_append_sheet(book, XLSX.utils.aoa_to_sheet(strokeRows), "Strokes");
   XLSX.utils.book_append_sheet(book, XLSX.utils.aoa_to_sheet(linkRows), "Links");
-  const iconRows = [["Key", "X", "Y", "W", "H", "Flip", "Turn", "Placed", "Color"], ...Object.entries(doc.icons ?? {}).map(([id, box]) => [id, box.x, box.y, box.width, box.height, box.flip ? "y" : "", box.turn ?? "", box.placed === false ? "n" : box.placed ? "y" : "", box.color ?? ""])];
+  const iconRows = [["Key", "X", "Y", "W", "H", "Flip", "Turn", "Placed", "Color", "Artwork"], ...Object.entries(doc.icons ?? {}).map(([id, box]) => [id, box.x, box.y, box.width, box.height, box.flip ? "y" : "", box.turn ?? "", box.placed === false ? "n" : box.placed ? "y" : "", box.color ?? "", box.artwork ?? ""])];
   XLSX.utils.book_append_sheet(book, XLSX.utils.aoa_to_sheet(stackRows), "Stack");
   XLSX.utils.book_append_sheet(book, XLSX.utils.aoa_to_sheet(iconRows), "Icons");
   return book;

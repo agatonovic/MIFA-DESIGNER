@@ -185,6 +185,8 @@ export type LineIcon = {
   color?: string;
   /** Dragged off the line. Otherwise it stays centered on the line as the symbols move. */
   placed?: boolean;
+  /** A chosen type of the same vehicle. Omitted keeps the drawing that matches the flow label. */
+  artwork?: string;
 };
 
 export type StackOrder = { back: string[]; front: string[] };
@@ -2944,7 +2946,8 @@ function readIcons(value: unknown): MifaDocument["icons"] {
     if (box.width <= 0 || box.height <= 0) continue;
     const turn = readTurn(box.turn);
     const color = readPaint(box.color);
-    icons[id] = { x: box.x, y: box.y, width: box.width, height: box.height, ...(box.flip === true ? { flip: true } : {}), ...(turn ? { turn } : {}), ...(color && color !== "none" && color !== "#202124" ? { color } : {}), ...(box.placed === false ? { placed: false } : {}), ...(box.placed === true ? { placed: true } : {}) };
+    const artwork = typeof box.artwork === "string" && ART_BY_ID[box.artwork] ? box.artwork : undefined;
+    icons[id] = { x: box.x, y: box.y, width: box.width, height: box.height, ...(box.flip === true ? { flip: true } : {}), ...(turn ? { turn } : {}), ...(color && color !== "none" && color !== "#202124" ? { color } : {}), ...(artwork ? { artwork } : {}), ...(box.placed === false ? { placed: false } : {}), ...(box.placed === true ? { placed: true } : {}) };
   }
   return icons;
 }

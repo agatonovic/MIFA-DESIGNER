@@ -3,6 +3,7 @@ import { connectSymbols, linkNodes, omitSymbols, placeSymbol } from "./canvas";
 import { addLineCorner, arrange, arrivalFans, arrowOnScreen, arrowSeat, arrowTowardScreen, cornerArrowHeads, bendFromCorner, bendFromMove, bindFlowLine, bindFlowSymbol, bindTarget, blankFlow, buildSheet, canonicalizeSequencers, centerPortsOnMove, dragLineCorner, edgeRoute, routeBetweenSides, routeToward, pinOpenRoutes, emptyDocument, exampleDocument, fieldForConnection, fieldForNode, boxForPercent, clampFont, flowStory, lockToCenter, movePlaced, nestHosts, nextQuarter, paintLayers, orderedIds, containerOf, lineMarkBox, marqueeHits, setLayerLock, symbolPercent, parseMifaDocument, replacedMark, pathForFlows, previewPath, previewVisible, quarterBox, removeLineCorner, placeTextFrame, rangeBold, resizeBox, resizeMembers, resizeSheet, runsText, scaleTextRange, styleTextRange, textFrameSize, textRuns, scaledBox, pasteOrigin, pasteShift, straightMove, unionBox, scaledSymbol, seatLineIcon, slideLineEnd, straightenConnection, strokeAround, unlockNodes, type SheetNode } from "./document";
 import { documentToWorkbook, workbookToDocument } from "./excel";
 import { ART_BY_ID, SYMBOL_ART, artBounds, artBox, forkliftWheel, iconArtBox, transportArtwork } from "./symbol-art";
+import { familyDrawings, iconDrawing, libraryDrawings, symbolFamily, SYMBOL_FAMILIES } from "./symbol-variations";
 import { BATCH_COLORS, carriedCellStroke, productionLineMetrics, SEQUENCE_COLORS } from "./symbol-shape";
 
 describe("MIFA sheet built from the flow register", () => {
@@ -1465,5 +1466,40 @@ describe("line tool", () => {
     expect(tooRound?.marks?.[0].radius).toBe(20);
     const square = parseMifaDocument({ ...doc, marks: [{ ...doc.marks[0], radius: 0 }] });
     expect(square?.marks?.[0].radius).toBeUndefined();
+  });
+});
+
+describe("symbol types", () => {
+  it("offers one truck, and the load drawings as its types", () => {
+    const ids = SYMBOL_FAMILIES.flatMap((family) => family.variations.map((variation) => variation.id));
+    expect(new Set(ids).size).toBe(ids.length);
+    expect(ids.every((id) => ART_BY_ID[id]?.folder === symbolFamily(id)?.folder)).toBe(true);
+    expect(symbolFamily("materials-truck-sb-full")?.id).toBe("truck");
+    expect(symbolFamily("materials-forklift-sb-full")?.id).toBe("forklift");
+    expect(symbolFamily("material-roll")).toBeNull();
+    const material = libraryDrawings(SYMBOL_ART, "Material", "");
+    const trucks = material.filter((item) => item.key === "family:truck");
+    expect(trucks).toHaveLength(1);
+    expect(trucks[0]?.artId).toBe("materials-truck-transfer");
+    expect(trucks[0]?.variations).toHaveLength(7);
+    expect(material.some((item) => item.artId === "materials-truck-sb-full")).toBe(false);
+    expect(material.filter((item) => item.key === "family:forklift")).toHaveLength(1);
+    const found = libraryDrawings(SYMBOL_ART, "Material", "small boxes full");
+    expect(found.some((item) => item.artId === "materials-truck-sb-full" && item.variations === null)).toBe(true);
+    expect(familyDrawings("truck", SYMBOL_ART).map((item) => item.title)).toContain("Small boxes full");
+    expect(libraryDrawings(SYMBOL_ART, "Process", "").filter((item) => item.key === "family:production-line")).toHaveLength(1);
+  });
+
+  it("keeps a chosen truck type on the line icon", () => {
+    const saved = {
+      ...emptyDocument(),
+      flows: [blankFlow("1")],
+      icons: { "a>b:material::Truck": { x: 4, y: 8, width: 40, height: 24, artwork: "materials-truck-sb-full" } },
+    };
+    expect(workbookToDocument(documentToWorkbook(saved)).icons?.["a>b:material::Truck"]?.artwork).toBe("materials-truck-sb-full");
+    expect(parseMifaDocument(JSON.parse(JSON.stringify(saved)))?.icons?.["a>b:material::Truck"]?.artwork).toBe("materials-truck-sb-full");
+    expect(parseMifaDocument({ ...saved, icons: { "a>b:material::Truck": { x: 4, y: 8, width: 40, height: 24, artwork: "missing" } } })?.icons?.["a>b:material::Truck"]?.artwork).toBeUndefined();
+    expect(iconDrawing("materials-truck-transfer", "materials-truck-sb-full")).toBe("materials-truck-sb-full");
+    expect(iconDrawing("materials-forklift-transfer", "materials-truck-sb-full")).toBe("materials-forklift-transfer");
   });
 });

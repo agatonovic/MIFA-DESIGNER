@@ -95,10 +95,12 @@ import {
   type TextRun,
 } from "./document";
 import { downloadWorkbook, FLOW_COLUMNS, FLOW_GROUPS, readWorkbook } from "./excel";
+import { CHAT_LINK_LIMIT, readShareFile, readShareHash, shareFileText, shareLink } from "./share";
 import type { LibraryItem } from "./library";
 import { ART_BY_ID, SYMBOL_ART, artBounds, artBox, iconArtBox, transportArtwork, type SymbolArt } from "./symbol-art";
-import { ChevronDown, ChevronRight, Circle, Download, Eye, EyeOff, FlipVertical2, Folder, Layers, Link2, Lock, LockOpen, Minus, MousePointer2, PanelBottomClose, PanelBottomOpen, PenLine, Plus, Redo2, RotateCw, Shapes, Share2, Square, Trash2, Type, Undo2, Upload, X } from "lucide-react";
-import { useEffect, useLayoutEffect, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent, type ReactNode } from "react";
+import { familyDrawings, iconDrawing, libraryDrawings, symbolFamily, type LibraryDrawing } from "./symbol-variations";
+import { ChevronDown, ChevronLeft, ChevronRight, Circle, Download, Eye, EyeOff, FlipVertical2, Folder, Layers, Link2, Lock, LockOpen, Minus, MousePointer2, PanelBottomClose, PanelBottomOpen, PenLine, Plus, Redo2, RotateCw, Shapes, Share2, Square, Trash2, Type, Undo2, Upload, X } from "lucide-react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type DragEvent as ReactDragEvent, type PointerEvent as ReactPointerEvent, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 
 const STORAGE_KEY = "mifa.canvas.v2";
@@ -140,19 +142,6 @@ function commitHistory(history: History, next: MifaDocument): History {
 
 function clampZoom(value: number) {
   return Math.min(2.5, Math.max(0.3, value));
-}
-
-function shareFromLocation(): { mode: "preview" | "edit"; doc: MifaDocument } | null {
-  const hash = window.location.hash;
-  if (!hash.startsWith("#mifa=")) return null;
-  try {
-    const parsed = JSON.parse(decodeURIComponent(hash.slice("#mifa=".length))) as { mode?: unknown; doc?: unknown };
-    const doc = parseMifaDocument(parsed.doc);
-    if (!doc) return null;
-    return { mode: parsed.mode === "edit" ? "edit" : "preview", doc };
-  } catch {
-    return null;
-  }
 }
 
 function measureGlyphs(text: string, font: number, bold: boolean, look?: { leading?: number; tracking?: number; face?: TextFace }) {
@@ -404,8 +393,7 @@ export function MifaDesigner() {
     } catch {
       /* start a library from the sheet that is already saved */
     }
-    const shared = shareFromLocation();
-    sharedRef.current = Boolean(shared);
+    const sharedPromise = readShareHash(window.location.hash);
     let next = stored ? adoptPublished(stored) : legacy ? adoptPublished(createArchive(legacy)) : publishedLibrary();
     try {
       const refreshed = applyShippedUpdates(next, readShippedRevisions(window.localStorage.getItem(SHIPPED_KEY)));
@@ -420,12 +408,24 @@ export function MifaDesigner() {
     archiveRef.current = next;
     setArchive(next);
     setBrowseFolderId(next.openFolderId);
-    setHistory({ past: [], present: shared?.doc ?? openDocument(next), future: [] });
-    if (shared) {
-      setMode(shared.mode === "edit" ? "design" : "preview");
-      setShareLock(shared.mode === "preview");
-    }
-    setReady(true);
+    let cancel = false;
+    void sharedPromise.then((shared) => {
+      if (cancel) return;
+      sharedRef.current = Boolean(shared);
+      setHistory({ past: [], present: shared?.doc ?? openDocument(next), future: [] });
+      if (shared) {
+        setMode(shared.mode === "edit" ? "design" : "preview");
+        setShareLock(shared.mode === "preview");
+      }
+      setReady(true);
+    }).catch(() => {
+      if (cancel) return;
+      setHistory({ past: [], present: openDocument(next), future: [] });
+      setReady(true);
+    });
+    return () => {
+      cancel = true;
+    };
   }, []);
 
   useEffect(() => {
@@ -484,7 +484,7 @@ export function MifaDesigner() {
     if (!sharedRef.current && !shareLock) return;
     sharedRef.current = false;
     setShareLock(false);
-    if (window.location.hash.startsWith("#mifa=")) window.history.replaceState(null, "", window.location.pathname + window.location.search);
+    if (window.location.hash.startsWith("#mifa")) window.history.replaceState(null, "", window.location.pathname + window.location.search);
   }
 
   function applyArchive(next: Archive, switchSheet: boolean) {
@@ -1703,28 +1703,67 @@ export function MifaDesigner() {
     return previewVisible(id, kind, activePath, boxesRef.current.filter((box) => !box.id.startsWith("icon:"))) ? 1 : 0.05;
   }
 
+  function sharePage() {
+    return `${window.location.origin}${window.location.pathname}${window.location.search}`;
+  }
+
   async function copyShare(permission: "preview" | "edit") {
-    const url = `${window.location.origin}${window.location.pathname}${window.location.search}#mifa=${encodeURIComponent(JSON.stringify({ mode: permission, doc }))}`;
     setShareOpen(false);
-    if (url.length > 120000) {
-      setNotice("This sheet is too large to share as a link.");
-      return;
-    }
     try {
+      const url = await shareLink(doc, permission, sharePage());
+      if (url.length > 100000) {
+        setNotice("This sheet is too large for a link. Download a share file and attach that.");
+        return;
+      }
       await navigator.clipboard.writeText(url);
-      setNotice(permission === "preview" ? "Preview link copied." : "Edit link copied.");
+      const copied = permission === "preview" ? "Preview link copied." : "Edit link copied.";
+      setNotice(url.length > CHAT_LINK_LIMIT ? `${copied} It is long for some chats, so attach a share file there.` : copied);
     } catch {
       setNotice("Could not copy the link.");
     }
   }
 
+  function downloadShareFile() {
+    const name = (doc.project.name.trim() || "MIFA").replace(/[^\w.-]+/g, "_");
+    const blob = new Blob([shareFileText(doc)], { type: "application/json" });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = `${name}.mifa`;
+    link.click();
+    URL.revokeObjectURL(url);
+    setShareOpen(false);
+    setNotice("Share file downloaded. Attach it in the chat, then drop it on this page to open it.");
+  }
+
+  async function openShareFile(file: File) {
+    const shared = readShareFile(await file.text());
+    if (!shared) {
+      setNotice("Could not read that share file.");
+      return;
+    }
+    replace(shared);
+    setNotice(`Opened ${file.name}`);
+  }
+
   async function onImport(file: File) {
+    if (/\.mifa$/i.test(file.name) || file.type === "application/json") {
+      await openShareFile(file);
+      return;
+    }
     try {
       replace(readWorkbook(await file.arrayBuffer()));
       setNotice(`Imported ${file.name}`);
     } catch (error) {
       setNotice(error instanceof Error ? error.message : "Could not read that workbook.");
     }
+  }
+
+  function onFileDrop(event: ReactDragEvent<HTMLDivElement>) {
+    const file = event.dataTransfer.files[0];
+    if (!file) return;
+    event.preventDefault();
+    void onImport(file);
   }
 
   function zoomBy(factor: number) {
@@ -2036,6 +2075,41 @@ export function MifaDesigner() {
     }));
   }
 
+  function varySymbols(items: ObjectPick[], artwork: string) {
+    const art = ART_BY_ID[artwork];
+    if (!art) return;
+    const family = symbolFamily(artwork);
+    if (!family) return;
+    commit((current) =>
+      items.reduce((next, item) => {
+        if (item.artwork === artwork || symbolFamily(item.artwork)?.id !== family.id) return next;
+        if (item.id.startsWith("mark-")) {
+          const natural = artBox(art);
+          const sized = boxForPercent(item.box, natural.width, item.pose.turn, symbolPercent(item.box, item.natural.width, item.pose.turn), sheet, natural.height);
+          return {
+            ...next,
+            marks: (next.marks ?? []).map((mark) => {
+              if (mark.id !== item.id || mark.shape) return mark;
+              const known = !mark.name.trim() || mark.name === family.name || family.variations.some((variation) => ART_BY_ID[variation.id]?.name === mark.name);
+              return { ...mark, name: known ? art.name : mark.name, artwork, x: snap(sized.x), y: snap(sized.y), width: sized.width, height: sized.height };
+            }),
+          };
+        }
+        if (item.id.startsWith("icon:")) {
+          const key = item.id.slice(5);
+          const seeded = next.icons?.[key] ? next : applyBox(next, item.id, item.box);
+          const prev = seeded.icons?.[key];
+          if (!prev) return next;
+          const natural = iconArtBox(art);
+          const sized = boxForPercent(item.box, natural.width, item.pose.turn, symbolPercent(item.box, item.natural.width, item.pose.turn), sheet, natural.height);
+          return { ...seeded, icons: { ...seeded.icons, [key]: { ...prev, x: sized.x, y: sized.y, width: sized.width, height: sized.height, artwork } } };
+        }
+        if (!buildSheet(next).nodes.some((node) => node.id === item.id)) return next;
+        return { ...next, faces: { ...(next.faces ?? {}), [item.id]: artwork } };
+      }, current),
+    );
+  }
+
   function setSymbolSize(items: ObjectPick[], percent: number) {
     commit((current) =>
       items.reduce((next, item) => {
@@ -2183,7 +2257,13 @@ export function MifaDesigner() {
   }
 
   return (
-    <div className="flex h-full min-h-0 flex-col bg-[#f4f6f8] text-[#202124]">
+    <div
+      className="flex h-full min-h-0 flex-col bg-[#f4f6f8] text-[#202124]"
+      onDragOver={(event) => {
+        if (event.dataTransfer.types.includes("Files")) event.preventDefault();
+      }}
+      onDrop={onFileDrop}
+    >
       <header className="flex h-14 shrink-0 items-center gap-2 border-b border-[#d0d7de] bg-white px-3">
         <Button variant={archiveOpen ? "secondary" : "outline"} size="default" className="h-8 max-w-52 overflow-hidden" title={archiveOpen ? "Hide MIFAs" : "Show MIFAs"} aria-label="MIFAs" aria-pressed={archiveOpen} onClick={() => setArchiveOpen((open) => !open)}>
           <Folder />
@@ -2243,14 +2323,18 @@ export function MifaDesigner() {
               Share
             </button>
             {shareOpen ? (
-              <div className="absolute top-full right-0 z-50 mt-1 w-64 rounded-lg border border-[#d0d7de] bg-white p-1 shadow-lg">
+              <div className="absolute top-full right-0 z-50 mt-1 w-72 rounded-lg border border-[#d0d7de] bg-white p-1 shadow-lg">
                 <button type="button" className="block w-full rounded-md px-2 py-1.5 text-left hover:bg-[#e8eaed]" onClick={() => void copyShare("preview")}>
-                  <span className="block text-sm font-medium">Preview only</span>
-                  <span className="block text-[12px] text-[#5f6368]">The link opens the sheet to look at.</span>
+                  <span className="block text-sm font-medium">Preview link</span>
+                  <span className="block text-[12px] text-[#5f6368]">Opens the sheet to look at.</span>
                 </button>
                 <button type="button" className="block w-full rounded-md px-2 py-1.5 text-left hover:bg-[#e8eaed]" onClick={() => void copyShare("edit")}>
-                  <span className="block text-sm font-medium">Can edit</span>
-                  <span className="block text-[12px] text-[#5f6368]">The link opens the sheet ready to change.</span>
+                  <span className="block text-sm font-medium">Edit link</span>
+                  <span className="block text-[12px] text-[#5f6368]">Opens the sheet ready to change.</span>
+                </button>
+                <button type="button" className="block w-full rounded-md px-2 py-1.5 text-left hover:bg-[#e8eaed]" onClick={downloadShareFile}>
+                  <span className="block text-sm font-medium">File for chat</span>
+                  <span className="block text-[12px] text-[#5f6368]">A small file to attach. Drop it on this page to open the sheet.</span>
                 </button>
               </div>
             ) : null}
@@ -2440,6 +2524,13 @@ export function MifaDesigner() {
             />
           ) : symbolItems.length ? (
             <SymbolStyleBar
+              variations={(() => {
+                const family = symbolFamily(symbolItems[0]?.artwork);
+                if (!family || symbolItems.some((item) => symbolFamily(item.artwork)?.id !== family.id)) return null;
+                return family.variations;
+              })()}
+              variation={sameValue(symbolItems.map((item) => item.artwork ?? ""))}
+              onVariation={(artwork) => varySymbols(symbolItems, artwork)}
               flipped={symbolItems.every((item) => item.pose.flip)}
               size={sameValue(symbolItems.map((item) => symbolPercent(item.box, item.natural.width, item.pose.turn)))}
               onSmaller={() => resizePicked(symbolItems, 4 / 5)}
@@ -2920,7 +3011,7 @@ export function MifaDesigner() {
               <input
                 ref={fileRef}
                 type="file"
-                accept=".xlsx,.xls"
+                accept=".xlsx,.xls,.mifa"
                 className="hidden"
                 onChange={(event) => {
                   const file = event.target.files?.[0];
@@ -2928,7 +3019,7 @@ export function MifaDesigner() {
                   if (file) void onImport(file);
                 }}
               />
-              <Button variant="outline" size="icon-sm" className="size-8" title="Import Excel" aria-label="Import Excel" onClick={() => fileRef.current?.click()}>
+              <Button variant="outline" size="icon-sm" className="size-8" title="Import Excel or a share file" aria-label="Import" onClick={() => fileRef.current?.click()}>
                 <Upload />
             </Button>
               <Button variant="outline" size="icon-sm" className="size-8" title="Export Excel" aria-label="Export Excel" onClick={() => downloadWorkbook(doc)}>
@@ -3338,7 +3429,7 @@ function applyBox(doc: MifaDocument, id: string, box: { x: number; y: number; wi
   if (id.startsWith("icon:")) {
     const key = id.slice(5);
     const prev = doc.icons?.[key];
-    return { ...doc, icons: { ...doc.icons, [key]: { ...box, ...(prev?.flip ? { flip: true } : {}), ...(prev?.turn ? { turn: prev.turn } : {}), ...(prev?.color ? { color: prev.color } : {}), ...(prev?.placed === false ? { placed: false as const } : {}), ...(prev?.placed === true ? { placed: true as const } : {}) } } };
+    return { ...doc, icons: { ...doc.icons, [key]: { ...box, ...(prev?.flip ? { flip: true } : {}), ...(prev?.turn ? { turn: prev.turn } : {}), ...(prev?.color ? { color: prev.color } : {}), ...(prev?.artwork ? { artwork: prev.artwork } : {}), ...(prev?.placed === false ? { placed: false as const } : {}), ...(prev?.placed === true ? { placed: true as const } : {}) } } };
   }
   if (id.startsWith("mark-")) {
     return { ...doc, marks: (doc.marks ?? []).map((mark) => (mark.id === id ? { ...mark, ...box } : mark)) };
@@ -3677,6 +3768,12 @@ function artLibraryItem(art: SymbolArt): LibraryItem {
   return { id: `art:${art.id}`, name: art.name, fr: art.folder, family, symbol: "rectangle", artwork: art.id };
 }
 
+function libraryTile(drawing: LibraryDrawing): LibraryItem {
+  const art = ART_BY_ID[drawing.artId];
+  if (!art) return { id: drawing.key, name: drawing.name, fr: drawing.folder, family: "Process", symbol: "rectangle", artwork: drawing.artId };
+  return { ...artLibraryItem(art), id: drawing.key, name: drawing.name };
+}
+
 function SymbolLibrary({
   heading = "Symbols",
   armedId,
@@ -3692,12 +3789,13 @@ function SymbolLibrary({
 }) {
   const [folder, setFolder] = useState("Process");
   const [query, setQuery] = useState("");
+  const [browsing, setBrowsing] = useState<string | null>(null);
   const [ghost, setGhost] = useState<{ item: LibraryItem; x: number; y: number } | null>(null);
   const drag = useRef<{ item: LibraryItem; x: number; y: number; moved: boolean } | null>(null);
   const swallowClick = useRef(false);
   const q = query.trim().toLowerCase();
-  const drawings = SYMBOL_ART.filter((art) => (q ? `${art.name} ${art.folder}`.toLowerCase().includes(q) : art.folder === folder)).map(artLibraryItem);
-  const items = drawings;
+  const drawings = browsing ? familyDrawings(browsing, SYMBOL_ART) : libraryDrawings(SYMBOL_ART, folder, q);
+  const browsingFamily = browsing ? symbolFamily(drawings[0]?.artId) : null;
 
   useEffect(() => {
     if (!ghost) return;
@@ -3742,51 +3840,67 @@ function SymbolLibrary({
         </Tip>
       </div>
       <div className="border-b border-[#d0d7de] px-3 py-2">
-        <Input aria-label="Search symbols" placeholder="Search symbols" value={query} onChange={(event) => setQuery(event.target.value)} className="h-8" />
+        <Input aria-label="Search symbols" placeholder="Search symbols" value={query} onChange={(event) => { setQuery(event.target.value); setBrowsing(null); }} className="h-8" />
       </div>
       <div className="flex min-h-0 flex-1">
         <nav aria-label="Symbol folders" className="w-52 shrink-0 overflow-auto border-r border-[#d0d7de] py-2">
           {SYMBOL_NAV.map((group) => (
             <div key={group.id}>
-              <FolderButton name={group.name} selected={!q && folder === group.id} onClick={() => { setFolder(group.id); setQuery(""); }} />
+              <FolderButton name={group.name} selected={!q && folder === group.id} onClick={() => { setFolder(group.id); setQuery(""); setBrowsing(null); }} />
               {group.children?.map((child) => (
-                <FolderButton key={child.id} name={child.name} nested selected={!q && folder === child.id} onClick={() => { setFolder(child.id); setQuery(""); }} />
+                <FolderButton key={child.id} name={child.name} nested selected={!q && folder === child.id} onClick={() => { setFolder(child.id); setQuery(""); setBrowsing(null); }} />
               ))}
             </div>
           ))}
         </nav>
         <div className="min-h-0 flex-1 overflow-auto p-3">
-          {items.length ? (
+          {browsingFamily ? (
+            <div className="mb-2 flex items-center gap-1">
+              <button type="button" aria-label="Back" className="flex size-7 items-center justify-center rounded-md hover:bg-[#e8eaed]" onClick={() => setBrowsing(null)}>
+                <ChevronLeft className="size-4" />
+              </button>
+              <span className="text-sm font-medium text-[#202124]">{browsingFamily.name}</span>
+            </div>
+          ) : null}
+          {drawings.length ? (
             <div className="grid grid-cols-2 gap-2">
-              {items.map((item) => (
-                <Tip key={item.id} label={item.artwork ? item.name : `${item.name} · ${item.fr}`}>
-                  <button
-                    type="button"
-                    aria-label={item.name}
-                    aria-pressed={armedId === item.id}
-                    onPointerDown={(event) => onTilePointerDown(event, item)}
-                    onPointerMove={onTilePointerMove}
-                    onPointerUp={onTilePointerUp}
-                    onClick={() => {
-                      if (swallowClick.current) {
-                        swallowClick.current = false;
-                        return;
-                      }
-                      onPick(item);
-                    }}
-                    className={cn(
-                      "flex h-full cursor-grab flex-col items-center gap-2 rounded-lg border bg-white px-2 py-3 text-center active:cursor-grabbing",
-                      armedId === item.id ? "border-[#1b4f9c] ring-1 ring-[#1b4f9c]" : "border-[#d0d7de] hover:bg-[#f8f9fa]",
-                    )}
-                  >
-                    <span className="flex h-14 items-center justify-center">
-                      <SymbolPreview item={item} width={88} height={52} />
-                    </span>
-                    <span className="text-[13px] leading-tight text-[#202124]">{item.name}</span>
-                    <span className="text-[11px] leading-tight text-[#5f6368]">{q && item.artwork ? item.fr : item.artwork ? "" : item.fr}</span>
-                  </button>
-                </Tip>
-              ))}
+              {drawings.map((drawing) => {
+                const item = libraryTile(drawing);
+                const types = drawing.variations?.length ?? 0;
+                return (
+                  <Tip key={drawing.key} label={types ? `${drawing.title}, ${types} types` : drawing.title}>
+                    <button
+                      type="button"
+                      aria-label={types ? `${drawing.title}, ${types} types` : drawing.title}
+                      aria-pressed={armedId === item.id}
+                      onPointerDown={(event) => onTilePointerDown(event, item)}
+                      onPointerMove={onTilePointerMove}
+                      onPointerUp={onTilePointerUp}
+                      onClick={() => {
+                        if (swallowClick.current) {
+                          swallowClick.current = false;
+                          return;
+                        }
+                        if (drawing.variations) {
+                          setBrowsing(drawing.key.slice("family:".length));
+                          return;
+                        }
+                        onPick(item);
+                      }}
+                      className={cn(
+                        "flex h-full cursor-grab flex-col items-center gap-2 rounded-lg border bg-white px-2 py-3 text-center active:cursor-grabbing",
+                        armedId === item.id ? "border-[#1b4f9c] ring-1 ring-[#1b4f9c]" : "border-[#d0d7de] hover:bg-[#f8f9fa]",
+                      )}
+                    >
+                      <span className="flex h-14 items-center justify-center">
+                        <SymbolPreview item={item} width={88} height={52} />
+                      </span>
+                      <span className="text-[13px] leading-tight text-[#202124]">{drawing.title}</span>
+                      <span className="text-[11px] leading-tight text-[#5f6368]">{types ? `${types} types` : q ? drawing.folder : ""}</span>
+                    </button>
+                  </Tip>
+                );
+              })}
             </div>
           ) : (
             <p className="px-2 py-6 text-sm text-[#5f6368]">{q ? "No symbols match that search." : "No symbols in this folder yet."}</p>
@@ -3881,6 +3995,7 @@ type ObjectPick = {
   natural: { width: number; height: number };
   pose: { flip?: boolean; turn?: QuarterTurn };
   color?: string;
+  artwork?: string;
   align?: TextAlign;
   bold?: boolean;
   font?: number;
@@ -3905,7 +4020,7 @@ function describeObject(
   const icon = icons.find((item) => item.id === id);
   if (icon) {
     const natural = icon.art ? iconArtBox(icon.art) : { width: icon.width, height: icon.height };
-    return { id, kind: "symbol", box: icon, natural, pose: { flip: icon.flip, turn: icon.turn }, color: icon.color };
+    return { id, kind: "symbol", box: icon, natural, pose: { flip: icon.flip, turn: icon.turn }, color: icon.color, artwork: icon.art?.id };
   }
   const mark = marks.find((item) => item.id === id);
   if (mark) {
@@ -3921,11 +4036,11 @@ function describeObject(
       return { id, kind: "shape", box, natural: { width: box.width, height: box.height }, pose: {}, fill: mark.fill, border: mark.border, weight: mark.weight, radius: mark.radius, dash: mark.dash, arrow: mark.arrow };
     }
     if (mark.shape === "text") return { id, kind: "text", box, natural, pose: {}, color: mark.color, align: mark.align, bold: mark.bold, font: mark.font, leading: mark.leading, tracking: mark.tracking, face: mark.face };
-    return { id, kind: "symbol", box, natural, pose: { flip: mark.flip, turn: mark.turn }, color: mark.color };
+    return { id, kind: "symbol", box, natural, pose: { flip: mark.flip, turn: mark.turn }, color: mark.color, artwork: mark.artwork };
   }
   const node = nodes.find((item) => item.id === id);
   if (!node) return null;
-  return { id, kind: "symbol", box: node, natural: SYMBOL_SIZE[node.symbol], pose: doc.poses?.[id] ?? {}, color: doc.poses?.[id]?.color };
+  return { id, kind: "symbol", box: node, natural: SYMBOL_SIZE[node.symbol], pose: doc.poses?.[id] ?? {}, color: doc.poses?.[id]?.color, artwork: doc.faces?.[id] };
 }
 
 function writeInk(doc: MifaDocument, id: string, color: string): MifaDocument {
@@ -4270,6 +4385,9 @@ function FlowNote({ sheet, hover, links }: { sheet: Sheet; hover: { id: string; 
 }
 
 function SymbolStyleBar({
+  variations,
+  variation,
+  onVariation,
   size,
   flipped,
   locked,
@@ -4282,6 +4400,9 @@ function SymbolStyleBar({
   onColor,
   onLock,
 }: {
+  variations: { id: string; name: string }[] | null;
+  variation: string | null;
+  onVariation: (artwork: string) => void;
   size: number | null;
   flipped: boolean;
   locked: boolean | null;
@@ -4296,6 +4417,26 @@ function SymbolStyleBar({
 }) {
   return (
     <div className="flex min-h-11 flex-wrap items-center gap-1 px-2 py-1">
+      {variations ? (
+        <label className="flex items-center gap-1 rounded-md border border-[#e6e9ee] bg-[#f7f8fa] pr-1 pl-2">
+          <span className="text-[11px] font-medium text-[#3c4043]">Type</span>
+          <select
+            aria-label="Symbol type"
+            value={variation && variations.some((item) => item.id === variation) ? variation : ""}
+            onChange={(event) => {
+              if (event.target.value) onVariation(event.target.value);
+            }}
+            className="h-7 max-w-52 bg-transparent text-[12px] text-[#202124]"
+          >
+            {variation && variations.some((item) => item.id === variation) ? null : <option value="">Mixed</option>}
+            {variations.map((item) => (
+              <option key={item.id} value={item.id}>
+                {item.name}
+              </option>
+            ))}
+          </select>
+        </label>
+      ) : null}
       <SizeField value={size} unit="%" label="Symbol size" onSmaller={onSmaller} onLarger={onLarger} onValue={onSize} />
       <span className="mx-1 h-5 w-px bg-[#d0d7de]" />
       <Tip label="Flip horizontal">
@@ -5093,9 +5234,10 @@ function iconsOnLines(doc: MifaDocument, edges: SheetEdge[], nodeBox: (id: strin
     if (!from || !to) continue;
     const route = { points: routes.get(edge.id) ?? [] };
     parts.forEach((part, index) => {
-      const art = transportArtwork(part)!;
+      const labeled = transportArtwork(part)!;
       const key = `${edge.id}::${part}`;
       const saved = doc.icons?.[key];
+      const art = ART_BY_ID[iconDrawing(labeled.id, saved?.artwork)] ?? labeled;
       const others = [...routes.entries()].filter(([id]) => id !== edge.id).flatMap(([, points]) => strokeBox(points));
       const seat = iconSeat(saved, seatLineIcon(route.points, iconArtBox(art), index, parts.length, [...taken, ...others]));
       taken.push(seat);
