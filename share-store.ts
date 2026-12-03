@@ -1,8 +1,10 @@
 import { execFile } from "node:child_process";
+import { Buffer } from "node:buffer";
 import { randomBytes } from "node:crypto";
 import { access, mkdir, readFile, writeFile } from "node:fs/promises";
 import type { IncomingMessage, ServerResponse } from "node:http";
 import path from "node:path";
+import process from "node:process";
 import { promisify } from "node:util";
 import type { Plugin } from "vite";
 
