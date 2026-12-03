@@ -50,6 +50,7 @@ describe("MIFA folders and versions", () => {
     expect(stephan.mifas.map((mifa) => mifa.document.project.name)).toEqual(["Stephan"]);
     expect(stephan.mifas[0].document.marks?.some((mark) => mark.name === "DOCK 1W1 (101-106)")).toBe(true);
     expect(stephan.mifas[0].document.marks?.some((mark) => mark.name === "Dock 5S1")).toBe(true);
+    expect(stephan.mifas[0].document.marks?.some((mark) => mark.name === "TRACK 13")).toBe(true);
     expect(stephan.mifas[0].document.marks?.some((mark) => mark.name.startsWith("E100"))).toBe(true);
     const stale = publishedLibrary();
     const previous = stale.folders[2].mifas[0];

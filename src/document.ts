@@ -2347,6 +2347,35 @@ export function shiftLine(from: SheetNode, to: SheetNode, bend: LineBend, dx: nu
   return shapeBend(from, to, points);
 }
 
+/** Shift a drawn line. The ends stay on their symbols and slide along the edge. */
+export function nudgeLine(from: SheetNode, to: SheetNode, points: { x: number; y: number }[], dx: number, dy: number): LineBend {
+  const source = symbolOutline(from);
+  const target = symbolOutline(to);
+  const moved = points.map((point) => ({ x: point.x + dx, y: point.y + dy }));
+  if (!moved.length) return { x: 0, y: 0, shaped: true };
+  const fromPort = portAlongEdge(source, moved[0]);
+  const toPort = portAlongEdge(target, moved[moved.length - 1]);
+  const next = moved.map((point) => ({ ...point }));
+  next[0] = portPoint(source, fromPort);
+  next[next.length - 1] = portPoint(target, toPort);
+  if (next.length > 2) {
+    const departsHorizontal = fromPort.side === "e" || fromPort.side === "w";
+    next[1] = departsHorizontal ? { x: next[1].x, y: next[0].y } : { x: next[0].x, y: next[1].y };
+    const last = next.length - 2;
+    const arrivesHorizontal = toPort.side === "e" || toPort.side === "w";
+    next[last] = arrivesHorizontal ? { x: next[last].x, y: next[next.length - 1].y } : { x: next[next.length - 1].x, y: next[last].y };
+  }
+  return shapeBend(from, to, next);
+}
+
+function portAlongEdge(box: Outline, point: Point): LinePort {
+  const chosen = portFromApproach(box, point);
+  const across = chosen.side === "n" || chosen.side === "s";
+  const origin = across ? box.x : box.y;
+  const size = across ? box.width : box.height;
+  return { side: chosen.side, at: clampPort(chosen.at, origin, size) };
+}
+
 function shapeBend(from: SheetNode, to: SheetNode, points: { x: number; y: number }[]): LineBend {
   const source = symbolOutline(from);
   const target = symbolOutline(to);
@@ -2877,23 +2906,42 @@ export function canonicalizeSequencers(doc: MifaDocument): MifaDocument {
   };
 }
 
-/** Swap the drawing, keep the same center, and keep a mirror, turn, or ink already set on it. */
+/** Swap the drawing. The new symbol keeps the box it replaces, plus any mirror, turn, or ink already set on it. */
 export function replacedMark(mark: Mark, name: string, artwork: string, size: BoxSize): Mark {
-  const width = mark.width ?? size.width;
-  const height = mark.height ?? size.height;
   return {
     id: mark.id,
     name,
     symbol: "rectangle",
     artwork,
-    x: mark.x + (width - size.width) / 2,
-    y: mark.y + (height - size.height) / 2,
-    width: size.width,
-    height: size.height,
+    x: mark.x,
+    y: mark.y,
+    width: mark.width ?? size.width,
+    height: mark.height ?? size.height,
     ...(mark.flip ? { flip: true } : {}),
     ...(mark.turn ? { turn: mark.turn } : {}),
     ...(mark.color ? { color: mark.color } : {}),
   };
+}
+
+export type ObjectAlign = "left" | "center" | "right" | "top" | "middle" | "bottom";
+
+/** Move boxes so the chosen edge lines up. Sizes stay as they are. */
+export function alignBoxes<T extends { x: number; y: number; width: number; height: number }>(boxes: T[], edge: ObjectAlign): T[] {
+  if (boxes.length < 2) return boxes;
+  const left = Math.min(...boxes.map((box) => box.x));
+  const top = Math.min(...boxes.map((box) => box.y));
+  const right = Math.max(...boxes.map((box) => box.x + box.width));
+  const bottom = Math.max(...boxes.map((box) => box.y + box.height));
+  const midX = (left + right) / 2;
+  const midY = (top + bottom) / 2;
+  return boxes.map((box) => {
+    if (edge === "left") return { ...box, x: left };
+    if (edge === "right") return { ...box, x: right - box.width };
+    if (edge === "center") return { ...box, x: midX - box.width / 2 };
+    if (edge === "top") return { ...box, y: top };
+    if (edge === "bottom") return { ...box, y: bottom - box.height };
+    return { ...box, y: midY - box.height / 2 };
+  });
 }
 
 export function parseMifaDocument(value: unknown): MifaDocument | null {

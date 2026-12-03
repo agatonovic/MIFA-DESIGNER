@@ -69,6 +69,8 @@ import {
   pasteOrigin,
   pasteShift,
   replacedMark,
+  alignBoxes,
+  nudgeLine,
   unionBox,
   scaledBox,
   scaledSymbol,
@@ -78,6 +80,7 @@ import {
   straightMove,
   SYMBOL_SIZE,
   type ArrowEnds,
+  type ObjectAlign,
   type Flow,
   type FlowKind,
   type LineBend,
@@ -100,7 +103,7 @@ import { TEAM, loadTeamLibrary, saveTeamLibrary } from "./team-library";
 import type { LibraryItem } from "./library";
 import { ART_BY_ID, SYMBOL_ART, artBounds, artBox, iconArtBox, transportArtwork, type SymbolArt } from "./symbol-art";
 import { familyDrawings, iconDrawing, libraryDrawings, symbolFamily, type LibraryDrawing } from "./symbol-variations";
-import { ChevronDown, ChevronLeft, ChevronRight, Circle, Download, Eye, EyeOff, FlipVertical2, Folder, Layers, Link2, Lock, LockOpen, Minus, MousePointer2, PanelBottomClose, PanelBottomOpen, PenLine, Plus, Redo2, RotateCw, Shapes, Share2, Square, Trash2, Type, Undo2, Upload, X } from "lucide-react";
+import { AlignHorizontalJustifyCenter, AlignHorizontalJustifyEnd, AlignHorizontalJustifyStart, AlignVerticalJustifyCenter, AlignVerticalJustifyEnd, AlignVerticalJustifyStart, ChevronDown, ChevronLeft, ChevronRight, Circle, Download, Eye, EyeOff, FlipVertical2, Folder, Layers, Link2, Lock, LockOpen, Minus, MousePointer2, PanelBottomClose, PanelBottomOpen, PenLine, Plus, Redo2, RotateCw, Shapes, Share2, Square, Trash2, Type, Undo2, Upload, X } from "lucide-react";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type DragEvent as ReactDragEvent, type PointerEvent as ReactPointerEvent, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 
@@ -246,7 +249,7 @@ export function MifaDesigner() {
   const [shareOpen, setShareOpen] = useState(false);
   const [shareLock, setShareLock] = useState(false);
   const [libraryOpen, setLibraryOpen] = useState(false);
-  const [replaceId, setReplaceId] = useState<string | null>(null);
+  const [replaceIds, setReplaceIds] = useState<string[]>([]);
   const [layersOpen, setLayersOpen] = useState(false);
   const [layerFolded, setLayerFolded] = useState<Record<string, boolean>>({});
   const [laneFolded, setLaneFolded] = useState<Record<string, boolean>>({});
@@ -297,6 +300,17 @@ export function MifaDesigner() {
     origin: MifaDocument;
     starts: Record<string, { x: number; y: number; width: number; height: number }>;
     iconStarts: Record<string, { x: number; y: number; width: number; height: number; flip?: boolean; turn?: QuarterTurn; placed?: boolean }>;
+    dx: number;
+    dy: number;
+    moved: boolean;
+    timer: number;
+  } | null>(null);
+  const lineNudgeRef = useRef<{
+    id: string;
+    origin: MifaDocument;
+    points: { x: number; y: number }[];
+    from: SheetNode;
+    to: SheetNode;
     dx: number;
     dy: number;
     moved: boolean;
@@ -724,7 +738,7 @@ export function MifaDesigner() {
     setMenu(null);
     setDropAt(null);
     setLibraryOpen(false);
-    setReplaceId(null);
+    setReplaceIds([]);
     setLayersOpen(false);
     setLinkFrom(null);
     setBinding(null);
@@ -773,10 +787,36 @@ export function MifaDesigner() {
     setMenu(null);
     return true;
   };
+  function nudgeSelectedLine(dx: number, dy: number) {
+    const id = selectedEdgeId;
+    if (!id) return false;
+    let burst = lineNudgeRef.current;
+    if (!burst || burst.id !== id) {
+      const ends = endsOf(doc, id);
+      if (!ends) return false;
+      const route = shownRoute(id, ends.from, ends.to);
+      burst = { id, origin: doc, points: route.points.map((point) => ({ x: point.x, y: point.y })), from: ends.from, to: ends.to, dx: 0, dy: 0, moved: false, timer: 0 };
+      lineNudgeRef.current = burst;
+    }
+    const nextX = burst.dx + dx;
+    const nextY = burst.dy + dy;
+    const bend = nudgeLine(burst.from, burst.to, burst.points, nextX, nextY);
+    burst.dx = nextX;
+    burst.dy = nextY;
+    burst.moved = true;
+    const step = burst;
+    setHistory((current) => ({
+      ...current,
+      present: { ...step.origin, bends: { ...step.origin.bends, [step.id]: bend } },
+    }));
+    window.clearTimeout(step.timer);
+    step.timer = window.setTimeout(() => actions.current.finishNudge(), 400);
+    return true;
+  }
   actions.current.nudge = (dx: number, dy: number) => {
     if (mode !== "design" || editingTextId || binding || linkFrom || dragRef.current) return false;
     const ids = (group.length ? group : selectedNodeId ? [selectedNodeId] : []).filter((id) => !doc.locks?.[id] && !doc.fixed?.[id]);
-    if (!ids.length) return false;
+    if (!ids.length) return nudgeSelectedLine(dx, dy);
     let burst = nudgeRef.current;
     if (!burst) {
       const starts: Record<string, { x: number; y: number; width: number; height: number }> = {};
@@ -839,11 +879,17 @@ export function MifaDesigner() {
   };
   actions.current.finishNudge = () => {
     const burst = nudgeRef.current;
-    if (!burst) return;
-    window.clearTimeout(burst.timer);
-    nudgeRef.current = null;
-    if (!burst.moved) return;
-    setHistory((current) => ({ past: [...current.past, burst.origin].slice(-50), present: current.present, future: [] }));
+    const line = lineNudgeRef.current;
+    if (burst) {
+      window.clearTimeout(burst.timer);
+      nudgeRef.current = null;
+      if (burst.moved) setHistory((current) => ({ past: [...current.past, burst.origin].slice(-50), present: current.present, future: [] }));
+    }
+    if (line) {
+      window.clearTimeout(line.timer);
+      lineNudgeRef.current = null;
+      if (line.moved) setHistory((current) => ({ past: [...current.past, line.origin].slice(-50), present: current.present, future: [] }));
+    }
   };
 
   useEffect(() => {
@@ -1279,25 +1325,39 @@ export function MifaDesigner() {
     return sheet.nodes.some((node) => node.id === id);
   }
 
-  function replaceSymbol(id: string, item: LibraryItem) {
-    if (!item.artwork) return;
+  function replaceTargets(id: string) {
+    const ids = group.includes(id) && group.length > 1 ? group : [id];
+    return ids.filter((item) => canReplace(item));
+  }
+
+  function replaceSymbol(ids: string[], item: LibraryItem) {
+    if (!item.artwork || ids.length === 0) return;
     const artwork = item.artwork;
     const size = chosenSize(item);
+    const chosen = new Set(ids);
     commit((current) => {
-      const mark = (current.marks ?? []).find((entry) => entry.id === id);
-      if (mark) {
-        const next = replacedMark(mark, item.name, artwork, size);
-        next.x = snap(next.x);
-        next.y = snap(next.y);
-        return { ...current, marks: (current.marks ?? []).map((entry) => (entry.id === id ? next : entry)) };
+      let marksChanged = false;
+      const marks = (current.marks ?? []).map((mark) => {
+        if (!chosen.has(mark.id)) return mark;
+        marksChanged = true;
+        return replacedMark(mark, item.name, artwork, size);
+      });
+      const faces = { ...(current.faces ?? {}) };
+      let facesChanged = false;
+      const laid = buildSheet(current);
+      for (const id of ids) {
+        if ((current.marks ?? []).some((mark) => mark.id === id)) continue;
+        if (!laid.nodes.some((node) => node.id === id)) continue;
+        faces[id] = artwork;
+        facesChanged = true;
       }
-      if (!buildSheet(current).nodes.some((node) => node.id === id)) return current;
-      return { ...current, faces: { ...current.faces, [id]: artwork } };
+      if (!marksChanged && !facesChanged) return current;
+      return { ...current, ...(marksChanged ? { marks } : {}), ...(facesChanged ? { faces } : {}) };
     });
-    setSelectedNodeId(id);
-    setGroup([id]);
+    setSelectedNodeId(ids[0] ?? null);
+    setGroup(ids);
     setSelectedEdgeId(null);
-    setReplaceId(null);
+    setReplaceIds([]);
     setLibraryOpen(false);
     setArmed(null);
     setTool("select");
@@ -1476,7 +1536,7 @@ export function MifaDesigner() {
     setSelectedFlowId(null);
     setSelectedEdgeId(null);
     setArmed(null);
-    if (shape !== "text") setTool("select");
+    setTool("select");
   }
 
   function beginLine(point: { x: number; y: number }, event: { clientX: number; clientY: number }) {
@@ -2154,6 +2214,17 @@ export function MifaDesigner() {
     commit((current) => items.reduce((next, item) => applyBox(next, item.id, scaledPick(item, factor)), current));
   }
 
+  function alignPicked(edge: ObjectAlign) {
+    const boxes = (group.length > 1 ? group : [])
+      .map((id) => describeObject(doc, sheet.nodes, marks, lineIcons, id))
+      .filter((item): item is ObjectPick => item !== null)
+      .map((item) => ({ id: item.id, x: item.box.x, y: item.box.y, width: item.box.width, height: item.box.height }));
+    if (boxes.length < 2) return;
+    const moved = alignBoxes(boxes, edge);
+    commit((current) => moved.reduce((next, box) => applyBox(next, box.id, box), current));
+    setMenu(null);
+  }
+
   function scaledPick(item: ObjectPick, factor: number) {
     const laidOut = !item.id.startsWith("mark-") && !item.id.startsWith("icon:");
     if (laidOut) return scaledBox(item.box, factor, sheet);
@@ -2490,19 +2561,19 @@ export function MifaDesigner() {
             setArmed(null);
             setMenu(null);
             setDropAt(null);
-            setReplaceId(null);
+            setReplaceIds([]);
             setLibraryOpen(false);
             setLayersOpen(false);
           }}
           onSymbols={() => {
             setDropAt(null);
-            setReplaceId(null);
+            setReplaceIds([]);
             setLayersOpen(false);
             setLibraryOpen((open) => !open);
           }}
           onLayers={() => {
             setDropAt(null);
-            setReplaceId(null);
+            setReplaceIds([]);
             setLibraryOpen(false);
             setLayersOpen((open) => !open);
           }}
@@ -2511,7 +2582,7 @@ export function MifaDesigner() {
             setLinkFrom(null);
             setArmed(null);
             setDropAt(null);
-            setReplaceId(null);
+            setReplaceIds([]);
             setLibraryOpen(false);
           }}
         />
@@ -2545,16 +2616,16 @@ export function MifaDesigner() {
       {libraryOpen && mode === "design" ? (
         <div className="absolute top-0 bottom-0 left-[4.75rem] z-40 w-[680px] border-r border-[#d0d7de] bg-white shadow-lg">
           <SymbolLibrary
-            heading={replaceId ? "Replace symbol" : "Symbols"}
+            heading={replaceIds.length ? "Replace symbol" : "Symbols"}
             armedId={armed?.id ?? null}
             onClose={() => {
               setDropAt(null);
-              setReplaceId(null);
+              setReplaceIds([]);
               setLibraryOpen(false);
             }}
             onPick={(item) => {
-              if (replaceId) {
-                replaceSymbol(replaceId, item);
+              if (replaceIds.length) {
+                replaceSymbol(replaceIds, item);
                 return;
               }
               const at = dropAt;
@@ -2567,8 +2638,8 @@ export function MifaDesigner() {
               chooseLibrary(item);
             }}
             onDrop={(item, client) => {
-              if (replaceId) {
-                replaceSymbol(replaceId, item);
+              if (replaceIds.length) {
+                replaceSymbol(replaceIds, item);
                 return;
               }
               const viewport = viewportRef.current;
@@ -2582,8 +2653,9 @@ export function MifaDesigner() {
         </div>
       ) : null}
       <div className="flex min-h-0 min-w-0 flex-1 flex-col">
-      {mode === "design" && (binding || linkFrom || textItems.length || shapeItems.length || symbolItems.length || selectedEdge) ? (
+      {mode === "design" && (binding || linkFrom || textItems.length || shapeItems.length || symbolItems.length || selectedEdge || (group.length > 1 && picked.some(Boolean))) ? (
         <div ref={formatBarRef} className="flex min-h-11 shrink-0 flex-wrap items-center border-b border-[#d0d7de] bg-white">
+          {group.length > 1 && picked.filter(Boolean).length > 1 && !binding && !linkFrom ? <AlignButtons onAlign={alignPicked} /> : null}
           {binding ? (
             <div className="flex items-center gap-3 px-3 text-sm">
               Click the {bindTarget(binding.column)?.role === "line" ? "line" : "symbol"} this {FLOW_COLUMNS.find((column) => column.key === binding.column)?.header ?? "cell"} should use.
@@ -3378,14 +3450,16 @@ export function MifaDesigner() {
           ) : null}
           {!menu.edgeId && menu.id && linkFrom && linkFrom.id !== menu.id ? <MenuItem label="Connect the line here" onClick={() => { const id = menu.id; setMenu(null); if (id) finishLink(linkFrom.id, id); }} /> : null}
           {!menu.edgeId && menu.id ? <MenuItem label="Draw a line" onClick={() => { const id = menu.id; setMenu(null); if (!id) return; setLinkFrom({ id }); setSelectedNodeId(id); setGroup([id]); setSelectedEdgeId(null); setTool("select"); }} /> : null}
-          {!menu.edgeId && canReplace(menu.id) ? (
+          {!menu.edgeId && menu.id && replaceTargets(menu.id).length ? (
             <MenuItem
               label="Replace symbol"
               onClick={() => {
                 const id = menu.id;
                 setMenu(null);
                 if (!id) return;
-                setReplaceId(id);
+                const ids = replaceTargets(id);
+                if (!ids.length) return;
+                setReplaceIds(ids);
                 setDropAt(null);
                 setArmed(null);
                 setLinkFrom(null);
@@ -3395,6 +3469,7 @@ export function MifaDesigner() {
               }}
             />
           ) : null}
+          {!menu.edgeId && menu.id && group.includes(menu.id) && group.length > 1 ? <AlignMenu onAlign={alignPicked} /> : null}
           {!menu.edgeId && menu.id ? <MenuItem label="Copy" onClick={() => actions.current.copy()} /> : null}
           {!menu.edgeId && menu.id ? (
             <MenuItem
@@ -3423,6 +3498,47 @@ export function MifaDesigner() {
 function commandKey(key: string) {
   const mac = typeof navigator !== "undefined" && /Mac|iPhone|iPad/.test(navigator.platform);
   return mac ? `⌘${key}` : `Ctrl+${key.replace("⇧", "Shift+")}`;
+}
+
+const OBJECT_ALIGNS: { id: ObjectAlign; label: string; Icon: typeof AlignHorizontalJustifyStart }[] = [
+  { id: "left", label: "Align left", Icon: AlignHorizontalJustifyStart },
+  { id: "center", label: "Align center", Icon: AlignHorizontalJustifyCenter },
+  { id: "right", label: "Align right", Icon: AlignHorizontalJustifyEnd },
+  { id: "top", label: "Align top", Icon: AlignVerticalJustifyStart },
+  { id: "middle", label: "Align middle", Icon: AlignVerticalJustifyCenter },
+  { id: "bottom", label: "Align bottom", Icon: AlignVerticalJustifyEnd },
+];
+
+function AlignButtons({ onAlign }: { onAlign: (edge: ObjectAlign) => void }) {
+  return (
+    <div className="flex items-center gap-0.5 px-1">
+      {OBJECT_ALIGNS.map((item) => (
+        <Tip key={item.id} label={item.label}>
+          <button type="button" aria-label={item.label} className="flex size-7 items-center justify-center rounded-md hover:bg-[#e8eaed]" onClick={() => onAlign(item.id)}>
+            <item.Icon className="size-3.5" />
+          </button>
+        </Tip>
+      ))}
+      <span className="mx-1 h-5 w-px bg-[#d0d7de]" />
+    </div>
+  );
+}
+
+function AlignMenu({ onAlign }: { onAlign: (edge: ObjectAlign) => void }) {
+  return (
+    <div className="px-2 py-1">
+      <p className="px-1 pb-1 text-[11px] font-medium text-[#5f6368]">Align</p>
+      <div className="flex">
+        {OBJECT_ALIGNS.map((item) => (
+          <Tip key={item.id} label={item.label}>
+            <button type="button" aria-label={item.label} className="flex size-7 items-center justify-center rounded-md hover:bg-[#e8f0fe]" onClick={() => onAlign(item.id)}>
+              <item.Icon className="size-3.5" />
+            </button>
+          </Tip>
+        ))}
+      </div>
+    </div>
+  );
 }
 
 function MenuItem({ label, shortcut, onClick }: { label: string; shortcut?: string; onClick: () => void }) {

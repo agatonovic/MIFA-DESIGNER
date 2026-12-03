@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { connectSymbols, linkNodes, omitSymbols, placeSymbol } from "./canvas";
-import { addLineCorner, arrange, arrivalFans, arrowOnScreen, arrowSeat, arrowTowardScreen, cornerArrowHeads, bendFromCorner, bendFromMove, bindFlowLine, bindFlowSymbol, bindTarget, blankFlow, buildSheet, canonicalizeSequencers, centerPortsOnMove, dragLineCorner, edgeRoute, routeBetweenSides, routeToward, pinOpenRoutes, emptyDocument, exampleDocument, fieldForConnection, fieldForNode, boxForPercent, clampFont, flowStory, lockToCenter, movePlaced, nestHosts, nextQuarter, paintLayers, orderedIds, containerOf, lineMarkBox, marqueeHits, setLayerLock, symbolPercent, parseMifaDocument, replacedMark, pathForFlows, previewPath, previewVisible, quarterBox, removeLineCorner, placeTextFrame, rangeBold, resizeBox, resizeMembers, resizeSheet, runsText, scaleTextRange, styleTextRange, textFrameSize, textRuns, scaledBox, pasteOrigin, pasteShift, straightMove, unionBox, scaledSymbol, seatLineIcon, slideLineEnd, straightenConnection, strokeAround, unlockNodes, type SheetNode } from "./document";
+import { addLineCorner, arrange, arrivalFans, arrowOnScreen, arrowSeat, arrowTowardScreen, cornerArrowHeads, bendFromCorner, bendFromMove, bindFlowLine, bindFlowSymbol, bindTarget, blankFlow, buildSheet, canonicalizeSequencers, centerPortsOnMove, dragLineCorner, edgeRoute, routeBetweenSides, routeToward, pinOpenRoutes, emptyDocument, exampleDocument, fieldForConnection, fieldForNode, boxForPercent, clampFont, flowStory, lockToCenter, movePlaced, nestHosts, nextQuarter, paintLayers, orderedIds, containerOf, lineMarkBox, marqueeHits, setLayerLock, symbolPercent, parseMifaDocument, replacedMark, alignBoxes, nudgeLine, pathForFlows, previewPath, previewVisible, quarterBox, removeLineCorner, placeTextFrame, rangeBold, resizeBox, resizeMembers, resizeSheet, runsText, scaleTextRange, styleTextRange, textFrameSize, textRuns, scaledBox, pasteOrigin, pasteShift, straightMove, unionBox, scaledSymbol, seatLineIcon, slideLineEnd, straightenConnection, strokeAround, unlockNodes, type SheetNode } from "./document";
 import { documentToWorkbook, workbookToDocument } from "./excel";
 import { ART_BY_ID, SYMBOL_ART, artBounds, artBox, forkliftWheel, iconArtBox, transportArtwork } from "./symbol-art";
 import { familyDrawings, iconDrawing, libraryDrawings, symbolFamily, SYMBOL_FAMILIES } from "./symbol-variations";
@@ -568,10 +568,21 @@ describe("MIFA sheet built from the flow register", () => {
       shape: "text" as const,
     };
     const next = replacedMark(mark, "Supplier", "process-supplier", { width: 40, height: 20 });
-    expect(next).toMatchObject({ id: "mark-1", name: "Supplier", artwork: "process-supplier", flip: true, width: 40, height: 20 });
+    expect(next).toMatchObject({ id: "mark-1", name: "Supplier", artwork: "process-supplier", flip: true, x: 100, y: 200, width: 80, height: 28 });
     expect(next.shape).toBeUndefined();
     expect(next.x + (next.width ?? 0) / 2).toBe(140);
     expect(next.y + (next.height ?? 0) / 2).toBe(214);
+    const bare = replacedMark({ id: "m", name: "A", symbol: "rectangle", x: 4, y: 8 }, "B", "process-supplier", { width: 40, height: 20 });
+    expect(bare).toMatchObject({ x: 4, y: 8, width: 40, height: 20 });
+    const wide = { id: "a", x: 0, y: 10, width: 40, height: 20 };
+    const tall = { id: "b", x: 80, y: 0, width: 20, height: 60 };
+    expect(alignBoxes([wide, tall], "left").map((box) => box.x)).toEqual([0, 0]);
+    expect(alignBoxes([wide, tall], "right").map((box) => box.x)).toEqual([60, 80]);
+    expect(alignBoxes([wide, tall], "top").map((box) => box.y)).toEqual([0, 0]);
+    expect(alignBoxes([wide, tall], "bottom").map((box) => box.y)).toEqual([40, 0]);
+    expect(alignBoxes([wide, tall], "center").map((box) => box.x)).toEqual([30, 40]);
+    expect(alignBoxes([wide, tall], "middle").map((box) => box.y)).toEqual([20, 0]);
+    expect(alignBoxes([wide], "left")).toEqual([wide]);
     const saved = parseMifaDocument({ ...exampleDocument(), faces: { "dock:1": "process-supplier", dock: "missing-art" } });
     expect(saved?.faces).toEqual({ "dock:1": "process-supplier" });
   });
@@ -961,6 +972,22 @@ describe("MIFA sheet built from the flow register", () => {
     expect(healed.to.side).toBe("w");
     expect(healed.corners).toHaveLength(1);
     expect(Math.hypot(healed.points[1].x - healed.points[0].x, healed.points[1].y - healed.points[0].y)).toBeGreaterThan(80);
+  });
+
+  it("moves a line with the arrow keys and keeps both ends on their symbols", () => {
+    const from: SheetNode = { id: "a", kind: "it", symbol: "rectangle", label: "", x: 0, y: 40, width: 80, height: 60, flowIds: [] };
+    const to: SheetNode = { id: "b", kind: "it", symbol: "rectangle", label: "", x: 240, y: 40, width: 80, height: 60, flowIds: [] };
+    const before = edgeRoute(from, to);
+    const down = edgeRoute(from, to, nudgeLine(from, to, before.points, 0, 8));
+    expect(down.points[0].y).toBeGreaterThan(before.points[0].y + 4);
+    expect(down.points[down.points.length - 1].y).toBeGreaterThan(before.points[before.points.length - 1].y + 4);
+    expect(down.from.side).toBe("e");
+    expect(down.to.side).toBe("w");
+    const bent = edgeRoute(from, to, nudgeLine(from, to, before.points, 0, 24));
+    const jog = bent.points.slice(1, -1);
+    const right = edgeRoute(from, to, nudgeLine(from, to, bent.points, 8, 0));
+    if (jog.length) expect(right.points[1].x).toBeGreaterThan(bent.points[1].x);
+    else expect(right.points[0].y).toBeCloseTo(bent.points[0].y);
   });
 
   it("turns the arrow onto the side the line is moved to", () => {
