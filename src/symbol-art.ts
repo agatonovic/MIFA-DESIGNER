@@ -569,7 +569,7 @@ export const SYMBOL_ART: SymbolArt[] = [
     paths: [
     ],
     images: [
-      { href: 'symbols/inventories-another-version-of-the-safety-stock-using-a-similar-triangle-as-above-similar-icons-with-an-x-instead-of-an-s-are-also-sometimes-used-as-a-blocked-stock-that-cannot-be-used-0.png', x: 5800.7, y: 5800.7, width: 495300.0, height: 600075.0 },
+      { href: 'symbols/inventories-blocked-stock-0.png', x: 5800.7, y: 5800.7, width: 495300.0, height: 600075.0 },
     ],
   },
   {
