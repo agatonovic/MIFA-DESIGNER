@@ -96,6 +96,7 @@ import {
 } from "./document";
 import { downloadWorkbook, FLOW_COLUMNS, FLOW_GROUPS, readWorkbook } from "./excel";
 import { openSharedLocation, publishShortLink, readShareFile, shareFileText, shareParams } from "./share";
+import { TEAM, loadTeamLibrary, saveTeamLibrary } from "./team-library";
 import type { LibraryItem } from "./library";
 import { ART_BY_ID, SYMBOL_ART, artBounds, artBox, iconArtBox, transportArtwork, type SymbolArt } from "./symbol-art";
 import { familyDrawings, iconDrawing, libraryDrawings, symbolFamily, type LibraryDrawing } from "./symbol-variations";
@@ -267,6 +268,11 @@ export function MifaDesigner() {
   const shareRef = useRef<HTMLDivElement>(null);
   const sharingRef = useRef(false);
   const sharedRef = useRef(false);
+  const libraryRevisionRef = useRef(0);
+  const teamSavedRef = useRef("");
+  const teamTimer = useRef<number | null>(null);
+  const teamSaving = useRef(false);
+  const teamQueued = useRef<Archive | null>(null);
   const viewRef = useRef(view);
   const spaceRef = useRef(false);
   const panDrag = useRef<{ x: number; y: number; panX: number; panY: number; fromSheet?: boolean; moved?: boolean } | null>(null);
@@ -407,24 +413,60 @@ export function MifaDesigner() {
     } catch {
       /* keep the library that is already open */
     }
-    archiveRef.current = next;
-    setArchive(next);
-    setBrowseFolderId(next.openFolderId);
+    if (!TEAM) {
+      archiveRef.current = next;
+      setArchive(next);
+      setBrowseFolderId(next.openFolderId);
+    }
     let cancel = false;
-    void sharedPromise.then((shared) => {
+    void (async () => {
+      let archive = next;
+      if (TEAM && !shortLink) {
+        try {
+          const remote = await loadTeamLibrary();
+          if (cancel) return;
+          if (remote) {
+            archive = remote.archive;
+            libraryRevisionRef.current = remote.revision;
+            teamSavedRef.current = JSON.stringify(archive);
+          } else {
+            const saved = await saveTeamLibrary(0, archive);
+            if (cancel) return;
+            if (saved.ok) {
+              libraryRevisionRef.current = saved.revision;
+              teamSavedRef.current = JSON.stringify(archive);
+            } else {
+              archive = saved.library.archive;
+              libraryRevisionRef.current = saved.library.revision;
+              teamSavedRef.current = JSON.stringify(archive);
+            }
+          }
+        } catch {
+          if (!cancel) setNotice("Could not open the library on the server.");
+        }
+      }
       if (cancel) return;
-      sharedRef.current = Boolean(shared);
-      setHistory({ past: [], present: shared?.doc ?? openDocument(next), future: [] });
-      if (shared) {
-        setMode(shared.mode === "edit" ? "design" : "preview");
-        setShareLock(shared.mode === "preview");
-      } else if (shortLink) setNotice("That link did not open a sheet.");
-      setReady(true);
-    }).catch(() => {
-      if (cancel) return;
-      setHistory({ past: [], present: openDocument(next), future: [] });
-      setReady(true);
-    });
+      if (TEAM) {
+        archiveRef.current = archive;
+        setArchive(archive);
+        setBrowseFolderId(archive.openFolderId);
+      }
+      try {
+        const shared = await sharedPromise;
+        if (cancel) return;
+        sharedRef.current = Boolean(shared);
+        setHistory({ past: [], present: shared?.doc ?? openDocument(archive), future: [] });
+        if (shared) {
+          setMode(shared.mode === "edit" ? "design" : "preview");
+          setShareLock(shared.mode === "preview");
+        } else if (shortLink) setNotice("That link did not open a sheet.");
+        setReady(true);
+      } catch {
+        if (cancel) return;
+        setHistory({ past: [], present: openDocument(archive), future: [] });
+        setReady(true);
+      }
+    })();
     return () => {
       cancel = true;
     };
@@ -449,6 +491,7 @@ export function MifaDesigner() {
     setArchive(next);
     window.localStorage.setItem(ARCHIVE_KEY, JSON.stringify(next));
     window.localStorage.setItem(STORAGE_KEY, JSON.stringify(doc));
+    scheduleTeamSave(next);
   }, [doc, ready]);
 
   function commit(recipe: (current: MifaDocument) => MifaDocument) {
@@ -470,6 +513,73 @@ export function MifaDesigner() {
     setDropAt(null);
     setArmed(null);
     setMarquee(null);
+  }
+
+  useEffect(() => {
+    if (!TEAM || !ready) return;
+    const timer = window.setInterval(() => { void pullTeamLibrary(); }, 4000);
+    return () => window.clearInterval(timer);
+  }, [ready]);
+
+  function scheduleTeamSave(archive: Archive) {
+    if (!TEAM || sharedRef.current) return;
+    teamQueued.current = archive;
+    if (teamTimer.current) window.clearTimeout(teamTimer.current);
+    teamTimer.current = window.setTimeout(() => {
+      teamTimer.current = null;
+      void flushTeamSave();
+    }, 400);
+  }
+
+  async function flushTeamSave() {
+    if (!TEAM || teamSaving.current) return;
+    const archive = teamQueued.current;
+    teamQueued.current = null;
+    if (!archive) return;
+    const body = JSON.stringify(archive);
+    if (body === teamSavedRef.current) return;
+    teamSaving.current = true;
+    try {
+      const result = await saveTeamLibrary(libraryRevisionRef.current, archive);
+      if (result.ok) {
+        libraryRevisionRef.current = result.revision;
+        teamSavedRef.current = body;
+      } else {
+        adoptTeamLibrary(result.library, "Someone else saved this library. Showing their copy.");
+      }
+    } catch {
+      setNotice("Could not save the library on the server.");
+    } finally {
+      teamSaving.current = false;
+      if (teamQueued.current) void flushTeamSave();
+    }
+  }
+
+  async function pullTeamLibrary() {
+    if (!TEAM || teamSaving.current || teamQueued.current || teamTimer.current) return;
+    if (JSON.stringify(archiveRef.current) !== teamSavedRef.current) return;
+    try {
+      const remote = await loadTeamLibrary();
+      if (!remote || remote.revision === libraryRevisionRef.current) return;
+      if (JSON.stringify(archiveRef.current) !== teamSavedRef.current) return;
+      adoptTeamLibrary(remote, "");
+    } catch {
+      /* keep the library already open */
+    }
+  }
+
+  function adoptTeamLibrary(library: { revision: number; archive: Archive }, notice: string) {
+    libraryRevisionRef.current = library.revision;
+    teamSavedRef.current = JSON.stringify(library.archive);
+    teamQueued.current = null;
+    const sameSheet = JSON.stringify(openDocument(archiveRef.current)) === JSON.stringify(openDocument(library.archive));
+    archiveRef.current = library.archive;
+    setArchive(library.archive);
+    if (!sameSheet && !sharedRef.current) {
+      setHistory({ past: [], present: openDocument(library.archive), future: [] });
+      resetSelection();
+    }
+    if (notice) setNotice(notice);
   }
 
   useEffect(() => {
@@ -500,6 +610,7 @@ export function MifaDesigner() {
     archiveRef.current = next;
     setArchive(next);
     window.localStorage.setItem(ARCHIVE_KEY, JSON.stringify(next));
+    scheduleTeamSave(next);
     if (!switchSheet) return;
     leaveShare();
     setHistory({ past: [], present: openDocument(next), future: [] });

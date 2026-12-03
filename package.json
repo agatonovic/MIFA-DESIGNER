@@ -6,6 +6,8 @@
   "scripts": {
     "dev": "vite",
     "build": "tsc --noEmit && vite build",
+    "build:server": "tsc --noEmit && vite build --mode team",
+    "serve:team": "node server/library-server.mjs",
     "preview": "vite preview",
     "test": "vitest run"
   },

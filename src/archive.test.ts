@@ -30,7 +30,7 @@ describe("MIFA folders and versions", () => {
 
   it("ships FACTORY KRAGUJEVAC and adds it beside a library that does not have it yet", () => {
     const published = publishedLibrary();
-    expect(published.folders.map((folder) => folder.name)).toEqual(["Factory", "FACTORY KRAGUJEVAC", "Gliwice", "Sample", "Stephan"]);
+    expect(published.folders.map((folder) => folder.name)).toEqual(["Factory", "FACTORY KRAGUJEVAC", "Gliwice", "Sample", "Eisenach"]);
     expect(openDocument(published).project.name).toBe("Inbound example");
     const kragujevac = published.folders[1];
     expect(kragujevac.mifas.map((mifa) => mifa.document.project.name)).toEqual(["Untitled MIFA"]);
@@ -48,7 +48,8 @@ describe("MIFA folders and versions", () => {
     expect(sample.mifas[0].document.flows.map((flow) => flow.dock)).toEqual(["1", "1"]);
     const stephan = published.folders[4];
     expect(stephan.mifas.map((mifa) => mifa.document.project.name)).toEqual(["Stephan"]);
-    expect(stephan.mifas[0].document.marks?.some((mark) => mark.name.startsWith("DOCK 101"))).toBe(true);
+    expect(stephan.mifas[0].document.marks?.some((mark) => mark.name === "DOCK 1W1 (101-106)")).toBe(true);
+    expect(stephan.mifas[0].document.marks?.some((mark) => mark.name === "Dock 5S1")).toBe(true);
     expect(stephan.mifas[0].document.marks?.some((mark) => mark.name.startsWith("E100"))).toBe(true);
     const stale = publishedLibrary();
     const previous = stale.folders[2].mifas[0];
@@ -70,7 +71,7 @@ describe("MIFA folders and versions", () => {
     parked.folders[1].mifas.push(sheet);
     parked.folders.splice(parked.folders.findIndex((folder) => folder.name === "Gliwice"), 1);
     const filed = adoptPublished(parked);
-    expect(filed.folders.map((folder) => folder.name)).toEqual(["Factory", "FACTORY KRAGUJEVAC", "Sample", "Stephan", "Gliwice"]);
+    expect(filed.folders.map((folder) => folder.name)).toEqual(["Factory", "FACTORY KRAGUJEVAC", "Sample", "Eisenach", "Gliwice"]);
     expect(filed.folders[1].mifas.map((mifa) => mifa.document.project.name)).toEqual(["Untitled MIFA"]);
     const restoredGliwice = filed.folders.find((folder) => folder.name === "Gliwice");
     expect(restoredGliwice?.mifas.map((mifa) => mifa.id)).toEqual(["mifa-ga-melfi"]);
@@ -79,11 +80,20 @@ describe("MIFA folders and versions", () => {
     local.folders[0].mifas[0].document.project.name = "Kept sheet";
     const merged = adoptPublished(local);
     expect(merged.openMifaId).toBe(local.openMifaId);
-    expect(merged.folders.map((folder) => folder.name)).toEqual(["Other plant", "Factory", "FACTORY KRAGUJEVAC", "Gliwice", "Sample", "Stephan"]);
+    expect(merged.folders.map((folder) => folder.name)).toEqual(["Other plant", "Factory", "FACTORY KRAGUJEVAC", "Gliwice", "Sample", "Eisenach"]);
     expect(openDocument(merged).project.name).toBe("Kept sheet");
     const again = adoptPublished(merged);
     expect(again.folders).toHaveLength(6);
     expect(again).toBe(merged);
+    const named = publishedLibrary();
+    const plant = named.folders.find((folder) => folder.id === "folder-stephan");
+    if (!plant) throw new Error("missing Eisenach");
+    plant.name = "Stephan";
+    plant.mifas[0].document = { ...plant.mifas[0].document, marks: [] };
+    const moved = applyShippedUpdates(named, { "mifa-stephan": 2, "mifa-ga-melfi": 7, "mifa-table-layout": 1 });
+    const eisenach = moved.archive.folders.find((folder) => folder.id === "folder-stephan");
+    expect(eisenach?.name).toBe("Eisenach");
+    expect(eisenach?.mifas[0].document.marks?.some((mark) => mark.name === "Dock 5S1")).toBe(true);
   });
 
   it("leaves the last MIFA and the last folder in place", () => {

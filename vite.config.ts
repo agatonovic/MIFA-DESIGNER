@@ -7,8 +7,12 @@ import { shareStore } from "./share-store";
 
 const root = path.dirname(fileURLToPath(import.meta.url));
 
-export default defineConfig(({ command }) => ({
-  base: command === "build" ? "/MIFA-DESIGNER/" : "/",
-  plugins: [react(), tailwindcss(), shareStore(root)],
-  server: { port: 3001, strictPort: true },
-}));
+export default defineConfig(({ command, mode }) => {
+  const team = mode === "team";
+  return {
+    base: command === "build" ? (team ? "./" : "/MIFA-DESIGNER/") : "/",
+    plugins: [react(), tailwindcss(), shareStore(root)],
+    server: { port: 3001, strictPort: true },
+    build: team ? { outDir: "dist-server" } : undefined,
+  };
+});
