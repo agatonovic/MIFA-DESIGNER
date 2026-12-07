@@ -31,3 +31,8 @@ body {
   color: var(--foreground);
   font-family: var(--font-sans);
 }
+
+html.mifa-grabbing,
+html.mifa-grabbing * {
+  cursor: grabbing !important;
+}

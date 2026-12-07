@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { connectSymbols, linkNodes, omitSymbols, placeSymbol } from "./canvas";
-import { addLineCorner, arrange, arrivalFans, arrowOnScreen, arrowSeat, arrowTowardScreen, cornerArrowHeads, bendFromCorner, bendFromMove, bindFlowLine, bindFlowSymbol, bindTarget, blankFlow, buildSheet, canonicalizeSequencers, centerPortsOnMove, dragLineCorner, edgeRoute, routeBetweenSides, routeToward, pinOpenRoutes, emptyDocument, exampleDocument, fieldForConnection, fieldForNode, boxForPercent, clampFont, flowStory, lockToCenter, movePlaced, nestHosts, nextQuarter, paintLayers, orderedIds, containerOf, lineMarkBox, marqueeHits, setLayerLock, symbolPercent, parseMifaDocument, replacedMark, alignBoxes, nudgeLine, pathForFlows, previewPath, previewVisible, quarterBox, removeLineCorner, placeTextFrame, rangeBold, resizeBox, resizeMembers, resizeSheet, runsText, scaleTextRange, styleTextRange, textFrameSize, textRuns, scaledBox, pasteOrigin, pasteShift, straightMove, unionBox, scaledSymbol, seatLineIcon, slideLineEnd, straightenConnection, strokeAround, unlockNodes, type SheetNode } from "./document";
+import { addLineCorner, arrange, arrivalFans, arrowOnScreen, arrowSeat, arrowTowardScreen, cornerArrowHeads, bendFromCorner, bendFromMove, bindFlowLine, bindFlowSymbol, bindTarget, blankFlow, buildSheet, canonicalizeSequencers, centerPortsOnMove, dragLineCorner, edgeRoute, routeBetweenSides, routeToward, pinOpenRoutes, emptyDocument, exampleDocument, fieldForConnection, fieldForNode, boxForPercent, clampFont, flowStory, lockToCenter, movePlaced, nestHosts, nextQuarter, paintLayers, orderedIds, containerOf, lineMarkBox, marqueeHits, setLayerLock, symbolPercent, parseMifaDocument, replacedMark, alignBoxes, nudgeLine, pathForFlows, previewPath, mergeMiddleRuns, pathSkipping, previewVisible, quarterBox, removeLineCorner, placeTextFrame, rangeBold, resizeBox, resizeMembers, resizeSheet, runsText, scaleTextRange, styleTextRange, textFrameSize, textRuns, scaledBox, pasteOrigin, pasteShift, straightMove, unionBox, scaledSymbol, seatLineIcon, slideLineEnd, straightenConnection, strokeAround, unlockNodes, type SheetNode } from "./document";
 import { documentToWorkbook, workbookToDocument } from "./excel";
 import { ART_BY_ID, SYMBOL_ART, artBounds, artBox, forkliftWheel, iconArtBox, transportArtwork } from "./symbol-art";
 import { familyDrawings, iconDrawing, libraryDrawings, symbolFamily, SYMBOL_FAMILIES } from "./symbol-variations";
@@ -129,6 +129,81 @@ describe("MIFA sheet built from the flow register", () => {
     expect(fromDock).toContain("Kit 1");
     expect(fromDock).toContain("Seq 1");
     expect(fromDock).toContain("Line");
+  });
+
+  it("follows a hand-drawn line through the whole run of that colour", () => {
+    const blank = buildSheet(emptyDocument());
+    const links = [
+      { id: "a", from: "dock", to: "store", kind: "material" as const, label: "", flowIds: [] as string[] },
+      { id: "b", from: "store", to: "seq", kind: "material" as const, label: "", flowIds: [] as string[] },
+      { id: "c", from: "seq", to: "line", kind: "material" as const, label: "", flowIds: [] as string[] },
+      { id: "d", from: "store", to: "other", kind: "material" as const, label: "", flowIds: [] as string[] },
+      { id: "e", from: "line", to: "empties", kind: "empty" as const, label: "", flowIds: [] as string[] },
+      { id: "f", from: "store", to: "wms", kind: "information" as const, label: "", flowIds: [] as string[] },
+    ];
+    const ink = { a: "#00ff00", b: "#00ff00", c: "#00ff00", d: "#00b0f0", e: "#00ff00", f: "#00ff00" };
+    const path = previewPath(blank, "a", links, ink);
+    expect([...path.edges].sort()).toEqual(["a", "b", "c", "e"]);
+    expect(path.nodes.has("dock")).toBe(true);
+    expect(path.nodes.has("line")).toBe(true);
+    expect(path.nodes.has("empties")).toBe(true);
+    expect(path.nodes.has("other")).toBe(false);
+    expect(path.edges.has("f")).toBe(false);
+    const fromStore = previewPath(blank, "store", links, ink);
+    expect([...fromStore.edges].sort()).toEqual(["a", "b", "c", "d", "e", "f"]);
+    const alone = previewPath(blank, "mark-note", links, ink);
+    expect(alone.nodes.has("mark-note")).toBe(true);
+    expect(alone.edges.size).toBe(0);
+  });
+
+  it("draws one trunk where middle runs overlap and keeps each line's own ends", () => {
+    const merged = mergeMiddleRuns([
+      { id: "a", color: "#00ff00", points: [{ x: 0, y: 10 }, { x: 40, y: 10 }, { x: 40, y: 100 }, { x: 120, y: 100 }] },
+      { id: "b", color: "#00ff00", points: [{ x: 0, y: 40 }, { x: 44, y: 40 }, { x: 44, y: 80 }, { x: 130, y: 80 }] },
+    ]);
+    expect(merged.trunks).toHaveLength(1);
+    expect([...merged.trunks[0].edgeIds].sort()).toEqual(["a", "b"]);
+    expect(merged.trunks[0].y1).toBe(10);
+    expect(merged.trunks[0].y2).toBe(100);
+    const a = merged.points.get("a")!;
+    const b = merged.points.get("b")!;
+    expect(a[0]).toEqual({ x: 0, y: 10 });
+    expect(a[3]).toEqual({ x: 120, y: 100 });
+    expect(b[0]).toEqual({ x: 0, y: 40 });
+    expect(b[3]).toEqual({ x: 130, y: 80 });
+    expect(a[1].x).toBe(42);
+    expect(b[1].x).toBe(42);
+    expect(a[1].y).toBe(10);
+    expect(b[1].y).toBe(40);
+    expect(merged.skip.get("a")?.has(1)).toBe(true);
+    expect(merged.skip.get("a")?.has(0)).toBe(false);
+    expect(pathSkipping(a, merged.skip.get("a") ?? new Set(), [])).toBe("M 0 10 L 42 10 M 42 100 L 120 100");
+  });
+
+  it("does not merge a different colour, or the leg that leaves a symbol", () => {
+    const merged = mergeMiddleRuns([
+      { id: "a", color: "green", points: [{ x: 0, y: 10 }, { x: 40, y: 10 }, { x: 40, y: 100 }, { x: 80, y: 100 }] },
+      { id: "b", color: "blue", points: [{ x: 0, y: 10 }, { x: 40, y: 10 }, { x: 40, y: 100 }, { x: 90, y: 100 }] },
+    ]);
+    expect(merged.trunks).toHaveLength(2);
+    expect(merged.trunks.every((trunk) => trunk.edgeIds.length === 1)).toBe(true);
+    expect(merged.points.get("a")?.[0]).toEqual({ x: 0, y: 10 });
+    expect(merged.points.get("b")?.[3]).toEqual({ x: 90, y: 100 });
+  });
+
+  it("leaves a straight line whole and keeps distant corridors apart", () => {
+    const straight = [{ x: 0, y: 10 }, { x: 100, y: 10 }];
+    const alone = mergeMiddleRuns([{ id: "a", color: "green", points: straight }]);
+    expect(alone.trunks).toHaveLength(0);
+    expect(alone.skip.get("a")).toBeUndefined();
+    expect(alone.points.get("a")).toEqual(straight);
+    const apart = mergeMiddleRuns([
+      { id: "a", color: "green", points: [{ x: 0, y: 0 }, { x: 40, y: 0 }, { x: 40, y: 80 }, { x: 10, y: 80 }] },
+      { id: "b", color: "green", points: [{ x: 0, y: 20 }, { x: 80, y: 20 }, { x: 80, y: 90 }, { x: 20, y: 90 }] },
+    ]);
+    expect(apart.trunks).toHaveLength(2);
+    expect(apart.points.get("a")?.[1].x).toBe(40);
+    expect(apart.points.get("b")?.[1].x).toBe(80);
   });
 
   it("keeps the shared dock and line on both flows", () => {
@@ -1344,6 +1419,12 @@ describe("MIFA sheet built from the flow register", () => {
     expect(buildSheet(connected.document).edges.map((edge) => edge.id).sort()).toEqual(before);
     expect(connected.document.links).toHaveLength(1);
     expect(connected.document.links?.[0]).toMatchObject({ from: warehouse!.id, to: seq!.id, kind: "material" });
+    const doubled = connectSymbols(connected.document, warehouse!.id, seq!.id, "material");
+    expect(doubled.document.links).toHaveLength(2);
+    expect(doubled.edgeId).not.toBe(connected.edgeId);
+    expect(doubled.document.links?.[1]).toMatchObject({ from: warehouse!.id, to: seq!.id, kind: "material" });
+    const otherWay = connectSymbols(connected.document, warehouse!.id, seq!.id, "information");
+    expect(otherWay.document.links).toHaveLength(2);
     const again = connectSymbols(connected.document, seq!.id, warehouse!.id, "material");
     expect(again.document.links).toHaveLength(2);
     expect(again.edgeId).not.toBe(connected.edgeId);

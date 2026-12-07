@@ -1456,6 +1456,31 @@ function onFlows(edge: SheetEdge, flows: Set<string>) {
   return edge.flowIds.some((id) => flows.has(id));
 }
 
+/** Hand-drawn lines have no flow register. Follow every line of one kind and colour that touches the chain. */
+function walkDrawn(all: SheetEdge[], seeds: string[], kind: FlowKind, color: string, ink: Record<string, string>, nodes: Set<string>, edges: Set<string>) {
+  const queue = [...seeds];
+  const seen = new Set(seeds);
+  const reached = [...seeds];
+  while (queue.length) {
+    const id = queue.shift();
+    if (!id) break;
+    for (const edge of all) {
+      if (edge.flowIds.length || edge.kind !== kind || (ink[edge.id] ?? "") !== color) continue;
+      if (edge.from !== id && edge.to !== id) continue;
+      edges.add(edge.id);
+      for (const next of [edge.from, edge.to]) {
+        nodes.add(next);
+        if (!seen.has(next)) {
+          seen.add(next);
+          reached.push(next);
+          queue.push(next);
+        }
+      }
+    }
+  }
+  return reached;
+}
+
 /** Follow connections of one kind. "out" goes on toward the line or back along a return. "in" walks a return back to where it started. */
 function follow(all: SheetEdge[], seeds: string[], kind: FlowKind, flows: Set<string>, nodes: Set<string>, edges: Set<string>, direction: "out" | "in") {
   const queue = [...seeds];
@@ -1554,15 +1579,38 @@ export function setLayerLock(doc: MifaDocument, ids: string[], locked: boolean):
   return { ...doc, ...(Object.keys(fixed).length ? { fixed } : { fixed: undefined }) };
 }
 
-/** From the hovered symbol, along the material path to the production line, then back along the empty return. */
-export function previewPath(sheet: Sheet, focusId: string, extra: SheetEdge[] = []) {
+/** From the hovered symbol, along the material path to the production line, then back along the empty return. A hand-drawn line follows the whole connected run of the same colour, including the empty return, and leaves a different colour beside it. */
+export function previewPath(sheet: Sheet, focusId: string, extra: SheetEdge[] = [], ink: Record<string, string> = {}) {
   const all = [...sheet.edges, ...extra];
   const focus = sheet.nodes.find((node) => node.id === focusId);
   const edge = all.find((item) => item.id === focusId);
   const nodes = new Set<string>();
   const edges = new Set<string>();
+  const markLinked = !focus && extra.some((item) => !item.flowIds.length && (item.from === focusId || item.to === focusId));
+  if ((edge && !edge.flowIds.length) || markLinked) {
+    const seeds = edge ? [edge] : extra.filter((item) => !item.flowIds.length && (item.from === focusId || item.to === focusId));
+    if (edge) {
+      edges.add(edge.id);
+      nodes.add(edge.from);
+      nodes.add(edge.to);
+    } else nodes.add(focusId);
+    const seenKind = new Set<string>();
+    for (const seed of seeds) {
+      const color = ink[seed.id] ?? "";
+      const key = `${seed.kind}\0${color}`;
+      if (seenKind.has(key)) continue;
+      seenKind.add(key);
+      const start = edge ? [edge.from, edge.to] : [focusId];
+      const reached = walkDrawn(extra, start, seed.kind, color, ink, nodes, edges);
+      if (seed.kind === "material") walkDrawn(extra, reached, "empty", color, ink, nodes, edges);
+    }
+    return { nodes, edges, shared: 0 };
+  }
   const flows = new Set(focus?.flowIds ?? edge?.flowIds ?? []);
-  if (!focus && !edge) return { nodes, edges, shared: 0 };
+  if (!focus && !edge) {
+    if (focusId.startsWith("mark-")) nodes.add(focusId);
+    return { nodes, edges, shared: 0 };
+  }
   const kind = focus?.kind ?? (edge?.kind === "empty" ? "empties" : edge?.kind === "information" ? "it" : "line");
   if (focus) nodes.add(focus.id);
   if (edge) {
@@ -2642,6 +2690,135 @@ export function visibleSegments(points: { x: number; y: number }[], boxes: { x: 
     }
   }
   return segments;
+}
+
+const TRUNK_GAP = 12;
+
+type RoutePoint = { x: number; y: number };
+
+/** One shared middle run. The lines that use it stay listed so a hover can keep the trunk with them. */
+export type LineTrunk = {
+  color: string;
+  dash: string;
+  x1: number;
+  y1: number;
+  x2: number;
+  y2: number;
+  edgeIds: string[];
+};
+
+/**
+ * Overlapping middle runs of the same colour are drawn once. The segment that leaves a symbol and the segment that arrives stay on their own line.
+ * A straight line has no middle, so it is left as it is.
+ */
+export function mergeMiddleRuns(routes: { id: string; color: string; dash?: string; points: RoutePoint[] }[]) {
+  const points = new Map<string, RoutePoint[]>(routes.map((route) => [route.id, route.points.map((point) => ({ ...point }))]));
+  const skip = new Map<string, Set<number>>();
+  type Mid = { id: string; index: number; color: string; dash: string; vertical: boolean; perp: number; a: number; b: number };
+  const mids: Mid[] = [];
+  for (const route of routes) {
+    const dash = route.dash ?? "";
+    for (let index = 1; index < route.points.length - 2; index += 1) {
+      const from = route.points[index];
+      const to = route.points[index + 1];
+      const vertical = Math.abs(from.x - to.x) < 0.5;
+      const horizontal = Math.abs(from.y - to.y) < 0.5;
+      if (!vertical && !horizontal) continue;
+      const a = vertical ? Math.min(from.y, to.y) : Math.min(from.x, to.x);
+      const b = vertical ? Math.max(from.y, to.y) : Math.max(from.x, to.x);
+      if (b - a < 0.5) continue;
+      mids.push({ id: route.id, index, color: route.color, dash, vertical, perp: vertical ? (from.x + to.x) / 2 : (from.y + to.y) / 2, a, b });
+    }
+  }
+  const byLane = new Map<string, Mid[]>();
+  for (const mid of mids) {
+    const key = `${mid.color}\0${mid.dash}\0${mid.vertical ? "v" : "h"}`;
+    const list = byLane.get(key) ?? [];
+    list.push(mid);
+    byLane.set(key, list);
+  }
+  const trunks: LineTrunk[] = [];
+  for (const list of byLane.values()) {
+    list.sort((left, right) => left.perp - right.perp);
+    const groups: Mid[][] = [];
+    let current: Mid[] = [];
+    let mean = 0;
+    for (const mid of list) {
+      if (current.length && Math.abs(mid.perp - mean) <= TRUNK_GAP) {
+        current.push(mid);
+        mean = current.reduce((sum, item) => sum + item.perp, 0) / current.length;
+      } else {
+        if (current.length) groups.push(current);
+        current = [mid];
+        mean = mid.perp;
+      }
+    }
+    if (current.length) groups.push(current);
+    for (const group of groups) {
+      const axis = Math.round((group.reduce((sum, mid) => sum + mid.perp, 0) / group.length) * 100) / 100;
+      const spans: { a: number; b: number; id: string }[] = [];
+      for (const mid of group) {
+        const line = points.get(mid.id);
+        if (!line) continue;
+        if (mid.vertical) {
+          line[mid.index].x = axis;
+          line[mid.index + 1].x = axis;
+        } else {
+          line[mid.index].y = axis;
+          line[mid.index + 1].y = axis;
+        }
+        const hidden = skip.get(mid.id) ?? new Set<number>();
+        hidden.add(mid.index);
+        skip.set(mid.id, hidden);
+        spans.push({ a: mid.a, b: mid.b, id: mid.id });
+      }
+      spans.sort((left, right) => left.a - right.a || left.b - right.b);
+      const merged: { a: number; b: number; edgeIds: string[] }[] = [];
+      for (const span of spans) {
+        const last = merged[merged.length - 1];
+        if (last && span.a <= last.b + 0.5) {
+          last.b = Math.max(last.b, span.b);
+          if (!last.edgeIds.includes(span.id)) last.edgeIds.push(span.id);
+        } else merged.push({ a: span.a, b: span.b, edgeIds: [span.id] });
+      }
+      const sample = group[0];
+      for (const span of merged) {
+        trunks.push(
+          sample.vertical
+            ? { color: sample.color, dash: sample.dash, x1: axis, y1: span.a, x2: axis, y2: span.b, edgeIds: span.edgeIds }
+            : { color: sample.color, dash: sample.dash, x1: span.a, y1: axis, x2: span.b, y2: axis, edgeIds: span.edgeIds },
+        );
+      }
+    }
+  }
+  return { points, skip, trunks };
+}
+
+/** The stroke of a route, leaving out middle segments that a shared trunk already draws. */
+export function pathSkipping(points: { x: number; y: number }[], skip: Set<number>, boxes: { x: number; y: number; width: number; height: number }[]) {
+  if (!skip.size) return strokeAround(points, boxes);
+  let path = "";
+  let run: { x: number; y: number }[] = [];
+  const last = points.length - 2;
+  const flush = () => {
+    if (run.length < 2) {
+      run = [];
+      return;
+    }
+    const piece = strokeAround(run, boxes);
+    if (piece) path += `${path ? " " : ""}${piece}`;
+    run = [];
+  };
+  for (let index = 0; index < points.length - 1; index += 1) {
+    if (index !== 0 && index !== last && skip.has(index)) {
+      flush();
+      continue;
+    }
+    if (!run.length) run.push(points[index]);
+    run.push(points[index + 1]);
+  }
+  flush();
+  return path;
 }
 
 export function strokeAround(points: { x: number; y: number }[], boxes: { x: number; y: number; width: number; height: number }[]) {
