@@ -232,14 +232,16 @@ function scaledTextMark(mark: Mark, factor: number, slot: { x: number; y: number
 }
 
 function readSidebarLayout() {
-  const fallback = { open: true, width: 260, folders: 280, data: 300 };
+  const fallback = { open: false, width: 260, folders: 280, data: 300, dataOpen: false };
   try {
-    const raw = JSON.parse(window.localStorage.getItem("mifa.sidebar.v1") || "null") as { open?: boolean; width?: number; folders?: number; data?: number } | null;
+    const saved = window.localStorage.getItem("mifa.sidebar.v2");
+    const raw = JSON.parse(saved || window.localStorage.getItem("mifa.sidebar.v1") || "null") as { open?: boolean; width?: number; folders?: number; data?: number; dataOpen?: boolean } | null;
     const width = Number(raw?.width);
     const folders = Number(raw?.folders);
     const data = Number(raw?.data);
     return {
-      open: raw?.open !== false,
+      open: saved ? raw?.open === true : fallback.open,
+      dataOpen: saved ? raw?.dataOpen === true : fallback.dataOpen,
       width: Number.isFinite(width) ? Math.min(520, Math.max(200, width)) : fallback.width,
       folders: Number.isFinite(folders) ? Math.min(720, Math.max(120, folders)) : fallback.folders,
       data: Number.isFinite(data) ? Math.min(720, Math.max(160, data)) : fallback.data,
@@ -319,7 +321,7 @@ export function MifaDesigner() {
   const [pinned, setPinned] = useState<{ id: string; label: string; flowIds: string[] } | null>(null);
   const pinnedRef = useRef(pinned);
   pinnedRef.current = pinned;
-  const [dataOpen, setDataOpen] = useState(true);
+  const [dataOpen, setDataOpen] = useState(sidebarLayout.dataOpen);
   const [dataHeight, setDataHeight] = useState(sidebarLayout.data);
   const [shareOpen, setShareOpen] = useState(false);
   const [versionsOpen, setVersionsOpen] = useState(false);
@@ -2328,8 +2330,8 @@ export function MifaDesigner() {
   }, [mode]);
 
   useEffect(() => {
-    window.localStorage.setItem("mifa.sidebar.v1", JSON.stringify({ open: archiveOpen, width: sidebarWidth, folders: foldersHeight, data: dataHeight }));
-  }, [archiveOpen, sidebarWidth, foldersHeight, dataHeight]);
+    window.localStorage.setItem("mifa.sidebar.v2", JSON.stringify({ open: archiveOpen, dataOpen, width: sidebarWidth, folders: foldersHeight, data: dataHeight }));
+  }, [archiveOpen, dataOpen, sidebarWidth, foldersHeight, dataHeight]);
 
   useEffect(() => {
     if (!accountOpen) return;
