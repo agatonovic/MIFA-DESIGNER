@@ -1,11 +1,11 @@
 import { describe, expect, it } from "vitest";
-import { connectSymbols, linkNodes, omitSymbols, placeSymbol } from "./canvas";
+import { connectSymbols, linkNodes, matchPlacedSize, omitSymbols, placeSymbol } from "./canvas";
 import { groupPieces, pieceGroup, pruneGroups, ungroupPieces } from "./document";
 import { addLineCorner, arrange, arrivalFans, arrowOnScreen, arrowSeat, arrowTowardScreen, cornerArrowHeads, bendFromCorner, bendFromMove, bindFlowLine, bindFlowSymbol, bindTarget, blankFlow, buildSheet, canonicalizeSequencers, centerPortsOnMove, dragLineCorner, edgeRoute, routeBetweenSides, routeToward, pinOpenRoutes, emptyDocument, exampleDocument, fieldForConnection, fieldForNode, boxForPercent, clampFont, flowStory, lockToCenter, movePlaced, nestHosts, nextQuarter, paintLayers, orderedIds, containerOf, lineMarkBox, marqueeHits, setLayerLock, symbolPercent, parseMifaDocument, replacedMark, alignBoxes, nudgeLine, pathForFlows, previewPath, mergeMiddleRuns, pathSkipping, previewVisible, quarterBox, removeLineCorner, placeTextFrame, rangeBold, resizeBox, resizeMembers, resizeSheet, runsText, scaleTextRange, styleTextRange, textFrameSize, textRuns, scaledBox, pasteOrigin, pasteShift, straightMove, unionBox, scaledSymbol, seatLineIcon, slideLineEnd, straightenConnection, strokeAround, unlockNodes, type SheetNode } from "./document";
 import { documentToWorkbook, workbookToDocument } from "./excel";
 import { ART_BY_ID, SYMBOL_ART, artBounds, artBox, forkliftWheel, iconArtBox, transportArtwork } from "./symbol-art";
 import { familyDrawings, iconDrawing, libraryDrawings, symbolFamily, SYMBOL_FAMILIES } from "./symbol-variations";
-import { BATCH_COLORS, carriedCellStroke, productionLineMetrics, SEQUENCE_COLORS } from "./symbol-shape";
+import { BATCH_COLORS, carriedCellStroke, placeArtPath, productionLineMetrics, SEQUENCE_COLORS } from "./symbol-shape";
 
 describe("MIFA sheet built from the flow register", () => {
   const doc = exampleDocument();
@@ -954,6 +954,74 @@ describe("MIFA sheet built from the flow register", () => {
     expect(edgeRoute(from, to, detour).corners.length).toBeGreaterThan(0);
   });
 
+  it("keeps a nearly straight line straight when the symbol is nudged sideways", () => {
+    const box = { id: "mark-box", name: "SB EMPTIES", symbol: "rectangle" as const, x: 1176, y: 936, width: 208, height: 104 };
+    const truck = { id: "mark-truck", name: "Truck", symbol: "rectangle" as const, x: 423, y: 986, width: 80, height: 27 };
+    const bend = {
+      x: 0,
+      y: 0,
+      shaped: true as const,
+      from: { side: "w" as const, at: 992 },
+      to: { side: "e" as const, at: 1000 },
+      corners: [
+        { x: 1152, y: 992 },
+        { x: 1152, y: 1000 },
+      ],
+    };
+    const doc = {
+      ...emptyDocument(),
+      flows: [blankFlow("1")],
+      marks: [box, truck],
+      links: [{ id: "link-1", from: box.id, to: truck.id, kind: "material" as const, label: "" }],
+      bends: { "link-1": bend },
+    };
+    const from: SheetNode = { id: box.id, kind: "it", symbol: "rectangle", label: box.name, x: box.x, y: box.y, width: box.width, height: box.height, flowIds: [] };
+    const to: SheetNode = { id: truck.id, kind: "it", symbol: "rectangle", label: truck.name, x: truck.x, y: truck.y, width: truck.width, height: truck.height, flowIds: [] };
+    expect(edgeRoute(from, to, bend).corners).toHaveLength(0);
+    const split = { ...bend, corners: [{ x: 1100, y: 992 }, { x: 1152, y: 1000 }] };
+    expect(edgeRoute(from, to, split).corners).toHaveLength(0);
+    const moved = movePlaced(doc, { [box.id]: { x: box.x, y: box.y, width: box.width, height: box.height } }, -40, 0);
+    const next = moved.bends?.["link-1"];
+    const route = edgeRoute({ ...from, x: box.x - 40 }, to, next);
+    expect(route.corners).toHaveLength(0);
+    expect(route.points[0].y).toBeCloseTo(route.points[route.points.length - 1].y);
+    expect(route.from.side).toBe("w");
+    expect(route.to.side).toBe("e");
+    expect(next?.corners).toBeUndefined();
+  });
+
+  it("keeps an intentional step as one riser when a symbol moves sideways", () => {
+    const box = { id: "mark-box", name: "", symbol: "rectangle" as const, x: 400, y: 0, width: 200, height: 200 };
+    const other = { id: "mark-other", name: "", symbol: "rectangle" as const, x: 40, y: 100, width: 80, height: 80 };
+    const bend = {
+      x: 0,
+      y: 0,
+      shaped: true as const,
+      from: { side: "w" as const, at: 40 },
+      to: { side: "e" as const, at: 130 },
+      corners: [
+        { x: 376, y: 40 },
+        { x: 376, y: 130 },
+      ],
+    };
+    const doc = {
+      ...emptyDocument(),
+      flows: [blankFlow("1")],
+      marks: [box, other],
+      links: [{ id: "link-1", from: box.id, to: other.id, kind: "material" as const, label: "" }],
+      bends: { "link-1": bend },
+    };
+    const moved = movePlaced(doc, { [box.id]: { x: box.x, y: box.y, width: box.width, height: box.height } }, -40, 0);
+    const from: SheetNode = { id: box.id, kind: "it", symbol: "rectangle", label: "", x: box.x - 40, y: box.y, width: box.width, height: box.height, flowIds: [] };
+    const to: SheetNode = { id: other.id, kind: "it", symbol: "rectangle", label: "", x: other.x, y: other.y, width: other.width, height: other.height, flowIds: [] };
+    const route = edgeRoute(from, to, moved.bends?.["link-1"]);
+    expect(route.corners).toHaveLength(2);
+    expect(route.corners[0].x).toBeCloseTo(route.corners[1].x);
+    expect(Math.abs(route.corners[0].y - route.corners[1].y)).toBeGreaterThan(12);
+    expect(route.from.side).toBe("w");
+    expect(route.to.side).toBe("e");
+  });
+
   it("runs a line straight into the center of the symbol it reaches", () => {
     const from: SheetNode = { id: "mark-a", kind: "it", symbol: "rectangle", label: "", x: 0, y: 0, width: 40, height: 200, flowIds: [] };
     const to: SheetNode = { id: "mark-b", kind: "it", symbol: "rectangle", label: "", x: 220, y: 48, width: 120, height: 64, flowIds: [] };
@@ -1597,6 +1665,12 @@ describe("symbol types", () => {
     expect(found.some((item) => item.artId === "materials-truck-sb-full" && item.variations === null)).toBe(true);
     expect(familyDrawings("truck", SYMBOL_ART).map((item) => item.title)).toContain("Small boxes full");
     expect(libraryDrawings(SYMBOL_ART, "Process", "").filter((item) => item.key === "family:production-line")).toHaveLength(1);
+    const information = libraryDrawings(SYMBOL_ART, "Information", "");
+    expect(information[0]).toMatchObject({ key: "shape:it", title: "IT", shape: "it" });
+    expect(information.filter((item) => item.shape === "it")).toHaveLength(1);
+    expect(libraryDrawings(SYMBOL_ART, "Process", "").some((item) => item.shape === "it")).toBe(false);
+    expect(libraryDrawings(SYMBOL_ART, "Material", "it").some((item) => item.title === "IT")).toBe(true);
+    expect(libraryDrawings(SYMBOL_ART, "Material", "forklift").some((item) => item.shape === "it")).toBe(false);
   });
 
   it("keeps a chosen truck type on the line icon", () => {
@@ -1625,5 +1699,58 @@ describe("symbol types", () => {
     expect(pruneGroups(grouped.groups, new Set(["mark-a"]))).toBeUndefined();
     expect(omitSymbols(grouped, ["mark-a"]).groups).toBeUndefined();
     expect(parseMifaDocument(JSON.parse(JSON.stringify(grouped)))?.groups?.[0].members).toEqual(["mark-a", "mark-b"]);
+  });
+});
+
+describe("a new symbol copies the size already on the sheet", () => {
+  it("uses the same artwork, and otherwise the same symbol", () => {
+    const pieces = [
+      { artwork: "materials-forklift-sb-full", width: 80, height: 48 },
+      { symbol: "dock" as const, face: true, artwork: "materials-forklift-sb-full", width: 11, height: 11 },
+      { artwork: "materials-forklift-sb-full", width: 120, height: 70 },
+      { artwork: "materials-forklift-sb-empty", width: 40, height: 30 },
+      { symbol: "dock" as const, width: 200, height: 90 },
+      { symbol: "dock" as const, shape: "rectangle", width: 10, height: 10 },
+    ];
+    expect(matchPlacedSize({ artwork: "materials-forklift-sb-full", symbol: "rectangle" }, pieces)).toEqual({ width: 120, height: 70 });
+    expect(matchPlacedSize({ artwork: "materials-forklift-sb-full", symbol: "rectangle" }, [...pieces, { artwork: "materials-forklift-sb-full", width: 150, height: 80 }])).toEqual({ width: 150, height: 80 });
+    expect(matchPlacedSize({ artwork: "materials-forklift-sb-empty", symbol: "rectangle" }, pieces)).toEqual({ width: 40, height: 30 });
+    expect(matchPlacedSize({ symbol: "dock" }, pieces)).toEqual({ width: 200, height: 90 });
+    expect(matchPlacedSize({ symbol: "supplier" }, pieces)).toBeNull();
+    expect(matchPlacedSize({ artwork: "materials-forklift-sb-full", symbol: "rectangle" }, [{ artwork: "materials-forklift-sb-full", width: 0, height: 40 }])).toBeNull();
+  });
+
+  it("keeps that size on a newly stamped symbol", () => {
+    const doc = emptyDocument();
+    const first = placeSymbol(doc, null, "dock", { x: 40, y: 40 });
+    const sized = { ...first.document, sizes: { [first.nodeId]: { width: 210, height: 96 } } };
+    const second = placeSymbol(sized, null, "dock", { x: 300, y: 40 });
+    const withSize = { ...second.document, sizes: { ...(second.document.sizes ?? {}), [second.nodeId]: { width: 210, height: 96 } } };
+    const sheet = buildSheet(withSize);
+    const boxes = sheet.nodes.filter((node) => node.symbol === "dock").map((node) => ({ width: node.width, height: node.height }));
+    expect(boxes).toEqual([
+      { width: 210, height: 96 },
+      { width: 210, height: 96 },
+    ]);
+  });
+});
+
+describe("traced symbols stay inside their own pixel box", () => {
+  it("moves spreadsheet coordinates into the symbol size", () => {
+    expect(placeArtPath("M 100000 100000 L 1400000 400000 Z", { x: 0, y: 0, width: 1500000, height: 500000 }, 40, 16)).toBe("M 2.67 3.2 L 37.33 12.8 Z");
+    expect(placeArtPath("m 10 20 l 30 0", { x: 0, y: 0, width: 100, height: 100 }, 50, 50)).toBe("m 5 10 l 15 0");
+  });
+
+  it("keeps a forklift drawing inside the box it is painted in", () => {
+    const art = ART_BY_ID["materials-forklift-sb-full"];
+    const bounds = artBounds(art);
+    const width = 80;
+    const height = 40;
+    for (const path of art.paths) {
+      const placed = placeArtPath(path.d, bounds, width, height);
+      const nums = placed.match(/-?\d+(?:\.\d+)?/g)?.map(Number) ?? [];
+      expect(Math.max(...nums)).toBeLessThanOrEqual(Math.max(width, height) + 0.01);
+      expect(Math.min(...nums)).toBeGreaterThanOrEqual(-0.01);
+    }
   });
 });

@@ -7,6 +7,7 @@
     "dev": "vite",
     "build": "tsc --noEmit && vite build",
     "build:server": "tsc --noEmit && vite build --mode team",
+    "pack:windows": "npm run build:server && node scripts/pack-windows.mjs",
     "serve:team": "node server/library-server.mjs",
     "preview": "vite preview",
     "test": "vitest run"

@@ -154,6 +154,8 @@ export type LibraryDrawing = {
   name: string;
   folder: string;
   variations: SymbolVariation[] | null;
+  /** A built-in shape, when this tile is not a traced drawing. */
+  shape?: "it";
 };
 
 type NamedArt = { id: string; name: string; folder: string };
@@ -181,6 +183,10 @@ export function libraryDrawings(arts: NamedArt[], folder: string, query: string)
       continue;
     }
     drawings.push({ key: `art:${art.id}`, artId: art.id, title: art.name, name: art.name, folder: art.folder, variations: null });
+  }
+  const it = "it system";
+  if ((!q && folder === "Information") || (q.length > 0 && it.includes(q))) {
+    drawings.unshift({ key: "shape:it", artId: "", title: "IT", name: "IT", folder: "Information", variations: null, shape: "it" });
   }
   return drawings;
 }

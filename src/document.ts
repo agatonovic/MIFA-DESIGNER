@@ -2221,6 +2221,22 @@ function nodeById(doc: MifaDocument, laid: Sheet, id: string): SheetNode | null 
   };
 }
 
+/** Slide both ends onto one axis when a facing line can stay straight. A real step is left alone. */
+function preferStraight(source: Outline, target: Outline, from: LinePort, to: LinePort, corners?: Point[]) {
+  const fromLevel = from.side === "e" || from.side === "w";
+  const toLevel = to.side === "e" || to.side === "w";
+  if (fromLevel !== toLevel) return null;
+  if ((corners?.length ?? 0) > 2) return null;
+  const offset = Math.abs(from.at - to.at);
+  if ((corners?.length ?? 0) > 0 && offset > 12) return null;
+  const shared = fromLevel
+    ? sharedAxis(from.at, source.y, source.height, to.at, target.y, target.height)
+    : sharedAxis(from.at, source.x, source.width, to.at, target.x, target.width);
+  if (shared == null) return null;
+  if (offset < 0.5 && !(corners?.length)) return null;
+  return { from: { side: from.side, at: shared }, to: { side: to.side, at: shared } };
+}
+
 function retargetBend(bend: LineBend, from: SheetNode, to: SheetNode, fromMoved: boolean, toMoved: boolean, shift: { x: number; y: number }): LineBend {
   const source = symbolOutline(from);
   const target = symbolOutline(to);
@@ -2235,9 +2251,27 @@ function retargetBend(bend: LineBend, from: SheetNode, to: SheetNode, fromMoved:
   const toPort = bend.to ?? (bend.corners?.length ? portFromApproach(target, bend.corners[bend.corners.length - 1]) : undefined);
   const nextFrom = fromPort && fromMoved ? movedPort(fromPort, shift, source) : fromPort;
   const nextTo = toPort && toMoved ? movedPort(toPort, shift, target) : toPort;
+  if (nextFrom && nextTo) {
+    const straight = preferStraight(source, target, nextFrom, nextTo, bend.corners);
+    if (straight) return { ...bend, from: straight.from, to: straight.to, corners: undefined };
+  }
   const corners = bend.corners?.map((corner) => (fromMoved && toMoved ? { x: corner.x + shift.x, y: corner.y + shift.y } : { ...corner }));
   if (corners?.length && fromMoved && nextFrom) corners[0] = meetCorner(corners[0], nextFrom, source);
   if (corners?.length && toMoved && nextTo) corners[corners.length - 1] = meetCorner(corners[corners.length - 1], nextTo, target);
+  if (corners?.length === 2 && nextFrom && nextTo && fromMoved !== toMoved) {
+    const fromLevel = nextFrom.side === "e" || nextFrom.side === "w";
+    const toLevel = nextTo.side === "e" || nextTo.side === "w";
+    if (fromLevel && toLevel && Math.abs(corners[0].y - nextFrom.at) < 0.5 && Math.abs(corners[1].y - nextTo.at) < 0.5) {
+      const x = fromMoved ? corners[0].x : corners[1].x;
+      corners[0] = { x, y: corners[0].y };
+      corners[1] = { x, y: corners[1].y };
+    }
+    if (!fromLevel && !toLevel && Math.abs(corners[0].x - nextFrom.at) < 0.5 && Math.abs(corners[1].x - nextTo.at) < 0.5) {
+      const y = fromMoved ? corners[0].y : corners[1].y;
+      corners[0] = { x: corners[0].x, y };
+      corners[1] = { x: corners[1].x, y };
+    }
+  }
   if (!corners?.length && toMoved && nextTo && nextFrom) {
     const start = portPoint(source, nextFrom);
     const end = portPoint(target, nextTo);
@@ -3021,7 +3055,10 @@ function straightenFacing(source: Outline, target: Outline, from: LinePort, to: 
   if (bends.length > 2) return null;
   if (bends.length === 2) {
     const riser = fromLevel ? Math.abs(bends[0].x - bends[1].x) < 0.5 : Math.abs(bends[0].y - bends[1].y) < 0.5;
-    if (!riser) return null;
+    const splitJog = fromLevel
+      ? Math.abs(bends[0].y - from.at) < 0.5 && Math.abs(bends[1].y - to.at) < 0.5
+      : Math.abs(bends[0].x - from.at) < 0.5 && Math.abs(bends[1].x - to.at) < 0.5;
+    if (!riser && !splitJog) return null;
   }
   const shared = fromLevel
     ? sharedAxis(from.at, source.y, source.height, to.at, target.y, target.height)

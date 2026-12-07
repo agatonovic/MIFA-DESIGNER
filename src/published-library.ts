@@ -1,4 +1,4 @@
-import { parseArchive, type Archive } from "./archive";
+import { mapFolders, moveMifa, parseArchive, visitFolders, type Archive, type MifaFolder } from "./archive";
 
 /** Library saved on localhost and shipped so the published site opens with the same factories. */
 const PUBLISHED_ARCHIVE = {
@@ -20463,7 +20463,7 @@ export function applyShippedUpdates(stored: Archive, seen: Record<string, number
   const byId = new Map(published.folders.flatMap((folder) => folder.mifas.map((mifa) => [mifa.id, mifa] as const)));
   const nextSeen = { ...seen };
   let changed = false;
-  let folders = stored.folders.map((folder) => {
+  let folders = mapFolders(stored.folders, (folder) => {
     let folderChanged = false;
     const mifas = folder.mifas.map((mifa) => {
       const revision = SHIPPED_REVISION[mifa.id];
@@ -20477,7 +20477,7 @@ export function applyShippedUpdates(stored: Archive, seen: Record<string, number
     });
     return folderChanged ? { ...folder, mifas } : folder;
   });
-  folders = folders.map((folder) => {
+  folders = mapFolders(folders, (folder) => {
     const source = published.folders.find((item) => item.id === folder.id);
     if (!source || source.name === folder.name) return folder;
     const due = source.mifas.some((mifa) => {
@@ -20497,9 +20497,12 @@ export function applyShippedUpdates(stored: Archive, seen: Record<string, number
 /** Add shipped factories and sheets that this browser does not already have, and file a shipped sheet in the factory it was published under. An existing sheet's drawing is left as it is. */
 export function adoptPublished(stored: Archive): Archive {
   const published = publishedLibrary();
-  const knownIds = new Set(stored.folders.flatMap((folder) => folder.mifas.map((mifa) => mifa.id)));
+  const knownIds = new Set<string>();
+  visitFolders(stored.folders, (folder) => {
+    for (const mifa of folder.mifas) knownIds.add(mifa.id);
+  });
   let changed = false;
-  let folders = stored.folders.map((folder) => {
+  let folders = mapFolders(stored.folders, (folder) => {
     const source = published.folders.find((item) => item.id === folder.id) ?? published.folders.find((item) => item.name === folder.name);
     if (!source) return folder;
     const ids = new Set(folder.mifas.map((mifa) => mifa.id));
@@ -20510,8 +20513,12 @@ export function adoptPublished(stored: Archive): Archive {
     for (const mifa of added) knownIds.add(mifa.id);
     return { ...folder, mifas: [...folder.mifas, ...added] };
   });
-  const folderIds = new Set(folders.map((folder) => folder.id));
-  const folderNames = new Set(folders.map((folder) => folder.name));
+  const folderIds = new Set<string>();
+  const folderNames = new Set<string>();
+  visitFolders(folders, (folder) => {
+    folderIds.add(folder.id);
+    folderNames.add(folder.name);
+  });
   const addedFolders = published.folders
     .filter((folder) => !folderIds.has(folder.id) && !folderNames.has(folder.name))
     .map((folder) => ({ ...folder, mifas: folder.mifas.filter((mifa) => !knownIds.has(mifa.id)) }));
@@ -20519,21 +20526,27 @@ export function adoptPublished(stored: Archive): Archive {
     changed = true;
     folders = [...folders, ...addedFolders];
   }
+  let archive: Archive = { ...stored, folders };
   for (const source of published.folders) {
-    const home = folders.find((folder) => folder.id === source.id) ?? folders.find((folder) => folder.name === source.name);
+    const home = findNamedFolder(archive.folders, source.id, source.name);
     if (!home) continue;
     for (const shipped of source.mifas) {
-      const from = folders.find((folder) => folder.id !== home.id && folder.mifas.some((mifa) => mifa.id === shipped.id));
-      const entry = from?.mifas.find((mifa) => mifa.id === shipped.id);
-      if (!from || !entry || home.mifas.some((mifa) => mifa.id === shipped.id)) continue;
+      const moved = moveMifa(archive, shipped.id, home.id);
+      if (moved === archive) continue;
       changed = true;
-      folders = folders.map((folder) => {
-        if (folder.id === from.id) return { ...folder, mifas: folder.mifas.filter((mifa) => mifa.id !== shipped.id) };
-        if (folder.id === home.id) return { ...folder, mifas: [...folder.mifas, entry] };
-        return folder;
-      });
+      archive = moved;
     }
   }
   if (!changed) return stored;
-  return { ...stored, folders };
+  return archive;
+}
+
+function findNamedFolder(folders: MifaFolder[], id: string, name: string): MifaFolder | null {
+  let byId: MifaFolder | null = null;
+  let byName: MifaFolder | null = null;
+  visitFolders(folders, (folder) => {
+    if (!byId && folder.id === id) byId = folder;
+    if (!byName && folder.name === name) byName = folder;
+  });
+  return byId ?? byName;
 }

@@ -1,0 +1,15 @@
+MIFA Designer for the Windows server
+
+1. Install Node.js 20 or newer from https://nodejs.org if it is not already installed.
+2. Copy this whole folder to the server, for example C:\mifa
+3. Double-click start.bat
+4. Leave that window open. Closing it stops MIFA.
+5. On the server, open http://localhost:8080/
+6. Everyone else opens http://SERVER-NAME:8080/
+   Put that address as a link in SharePoint.
+
+The homepage is site\index.html. The drawings are saved in library-data\library.json inside this folder.
+Keep that file. It is the shared library for the whole team.
+When two people save at the same moment, the first save is kept and the second person sees that copy.
+
+Allow inbound TCP port 8080 in the Windows firewall when other computers cannot open the page.

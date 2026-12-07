@@ -246,6 +246,21 @@ function remember(doc: MifaDocument, nodeId: string, at: { x: number; y: number 
   };
 }
 
+/** The size of the same symbol already on the sheet, preferring the last match. */
+export function matchPlacedSize(
+  wanted: { artwork?: string; symbol: SymbolId },
+  pieces: { artwork?: string; symbol?: SymbolId; shape?: string; face?: boolean; width: number; height: number }[],
+): { width: number; height: number } | null {
+  const hit = pieces.filter((piece) => {
+    if (piece.shape) return false;
+    if (wanted.artwork) return piece.artwork === wanted.artwork;
+    if (piece.artwork || piece.face) return false;
+    return piece.symbol === wanted.symbol;
+  }).at(-1);
+  if (!hit || hit.width <= 0 || hit.height <= 0) return null;
+  return { width: hit.width, height: hit.height };
+}
+
 export function placeSymbol(doc: MifaDocument, flowId: string | null, stamp: StampId, at: { x: number; y: number }): Placement {
   const selected = flowId ? doc.flows.find((flow) => flow.id === flowId) : undefined;
   let flow: Flow;

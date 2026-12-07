@@ -228,6 +228,27 @@ function isSmallBoxInk(art: SymbolArt, path: ArtPath, cells = boxCells(art)) {
   return !path.fill && isBoxCross(path.d);
 }
 
+/** A box carried on a forklift, truck, or pallet, including the cross through it. */
+function isCargoMark(art: SymbolArt, path: ArtPath) {
+  const bounds = artBounds(art);
+  const limit = Math.min(bounds.width, bounds.height);
+  const rect = axisRect(path.d);
+  if (rect) {
+    const minor = Math.min(rect.width, rect.height);
+    const major = Math.max(rect.width, rect.height);
+    return minor / major >= 0.45 && minor <= limit * 0.75 && minor >= limit * 0.04;
+  }
+  if (path.fill) return false;
+  if (isBoxCross(path.d)) return true;
+  const nums = pathNumbers(path.d);
+  if (nums.length !== 4) return false;
+  const dx = Math.abs(nums[2] - nums[0]);
+  const dy = Math.abs(nums[3] - nums[1]);
+  if (dx < 1 || dy < 1) return false;
+  const ratio = dx / dy;
+  return ratio >= 0.35 && ratio <= 2.8;
+}
+
 /** Box lines, in the drawing's own units. The vehicle keeps its own line weight. */
 export function carriedCellStroke(art: SymbolArt) {
   const cells = boxCells(art);
@@ -243,7 +264,86 @@ function painted(color: string | null | undefined, ink?: string) {
   return color;
 }
 
-export function VectorArt({ art, width, height, selected = false, ink }: { art: SymbolArt; width: number; height: number; selected?: boolean; ink?: string }) {
+const PATH_TOKEN = /[MmLlHhVvCcSsQqTtAaZz]|-?\d*\.?\d+(?:e[-+]?\d+)?/g;
+
+function pathNum(value: number) {
+  const rounded = Math.round(value * 100) / 100;
+  return Object.is(rounded, -0) ? "0" : String(rounded);
+}
+
+/**
+ * Spreadsheet art is stored in coordinates of a million or more. A viewBox that
+ * large stops painting once the sheet is scaled down, so the symbol is drawn
+ * in its own pixel box instead.
+ */
+export function placeArtPath(
+  d: string,
+  bounds: { x: number; y: number; width: number; height: number },
+  width: number,
+  height: number,
+) {
+  const sx = width / Math.max(bounds.width, 1);
+  const sy = height / Math.max(bounds.height, 1);
+  const tokens = d.match(PATH_TOKEN);
+  if (!tokens) return d;
+  const out: string[] = [];
+  let index = 0;
+  let command = "";
+  const take = () => {
+    if (index >= tokens.length) return Number.NaN;
+    return Number(tokens[index++]);
+  };
+  const pair = (absolute: boolean) => {
+    const x = take();
+    const y = take();
+    if (!Number.isFinite(x) || !Number.isFinite(y)) return false;
+    out.push(pathNum(absolute ? (x - bounds.x) * sx : x * sx), pathNum(absolute ? (y - bounds.y) * sy : y * sy));
+    return true;
+  };
+  while (index < tokens.length) {
+    const token = tokens[index];
+    if (/[a-zA-Z]/.test(token)) {
+      command = token;
+      out.push(token);
+      index += 1;
+      if (command.toUpperCase() === "Z") command = "";
+      continue;
+    }
+    const absolute = command === command.toUpperCase();
+    const kind = command.toUpperCase();
+    if (kind === "M" || kind === "L" || kind === "T") {
+      if (!pair(absolute)) return d;
+      if (kind === "M") command = absolute ? "L" : "l";
+    } else if (kind === "H") {
+      const x = take();
+      if (!Number.isFinite(x)) return d;
+      out.push(pathNum(absolute ? (x - bounds.x) * sx : x * sx));
+    } else if (kind === "V") {
+      const y = take();
+      if (!Number.isFinite(y)) return d;
+      out.push(pathNum(absolute ? (y - bounds.y) * sy : y * sy));
+    } else if (kind === "C") {
+      if (!pair(absolute) || !pair(absolute) || !pair(absolute)) return d;
+    } else if (kind === "S" || kind === "Q") {
+      if (!pair(absolute) || !pair(absolute)) return d;
+    } else if (kind === "A") {
+      const rx = take();
+      const ry = take();
+      const rotation = take();
+      const large = take();
+      const sweep = take();
+      const x = take();
+      const y = take();
+      if (![rx, ry, rotation, large, sweep, x, y].every(Number.isFinite)) return d;
+      out.push(pathNum(rx * Math.abs(sx)), pathNum(ry * Math.abs(sy)), pathNum(rotation), String(large), String(sweep), pathNum(absolute ? (x - bounds.x) * sx : x * sx), pathNum(absolute ? (y - bounds.y) * sy : y * sy));
+    } else {
+      return d;
+    }
+  }
+  return out.join(" ");
+}
+
+export function VectorArt({ art, width, height, selected = false, ink, zoom = 1 }: { art: SymbolArt; width: number; height: number; selected?: boolean; ink?: string; zoom?: number }) {
   const tint = ink && ink.toLowerCase() !== "#202124" && ink.toLowerCase() !== "#000000" ? ink : undefined;
   if (art.id === "process-supplier") {
     return (
@@ -254,37 +354,48 @@ export function VectorArt({ art, width, height, selected = false, ink }: { art: 
     );
   }
   const bounds = artBounds(art);
-  const unit = Math.min(width / Math.max(bounds.width, 1), height / Math.max(bounds.height, 1)) || 1;
+  const sx = width / Math.max(bounds.width, 1);
+  const sy = height / Math.max(bounds.height, 1);
+  const unit = Math.min(sx, sy) || 1;
   const pen = fittedPen(width, height) / unit;
   const cells = boxCells(art);
   const cellPen = carriedCellStroke(art);
   const crossed = art.paths.some((path) => !path.fill && isBoxCross(path.d));
   const base = import.meta.env.BASE_URL;
+  const box = Math.max(width, 1);
+  const tall = Math.max(height, 1);
+  const hair = Math.min(1 / Math.max(zoom, 0.05), Math.max(1, Math.min(width, height)) * 0.18);
   return (
-    <svg width={width} height={height} viewBox={`${bounds.x} ${bounds.y} ${bounds.width} ${bounds.height}`} preserveAspectRatio="none" className="overflow-visible">
+    <svg width={width} height={height} viewBox={`0 0 ${box} ${tall}`} className="overflow-visible">
       {art.images?.map((image, index) => (
-        <image key={`image-${index}`} href={`${base}${image.href}`} x={image.x} y={image.y} width={image.width} height={image.height} />
+        <image key={`image-${index}`} href={`${base}${image.href}`} x={(image.x - bounds.x) * sx} y={(image.y - bounds.y) * sy} width={image.width * sx} height={image.height * sy} />
       ))}
-      {art.paths.map((path, index) => (
-        <path
-          key={index}
-          d={path.arrow ? sizedArrow(path.d, pen / path.arrow) : path.d}
-          fill={painted(path.fill, tint)}
-          stroke={painted(path.stroke, tint)}
-          strokeWidth={path.stroke ? Math.min(path.width > 0 ? path.width : pen, pen, cellPen !== null && isSmallBoxInk(art, path, cells) ? cellPen : Infinity) : undefined}
-          strokeLinejoin="round"
-          strokeLinecap="round"
-        />
-      ))}
+      {art.paths.map((path, index) => {
+        const boxInk = cellPen !== null && isSmallBoxInk(art, path, cells);
+        const cargo = boxInk || isCargoMark(art, path);
+        const user = Math.min(path.width > 0 ? path.width : pen, pen, boxInk ? cellPen : Infinity);
+        const weight = user * unit;
+        return (
+          <path
+            key={index}
+            d={placeArtPath(path.arrow ? sizedArrow(path.d, pen / path.arrow) : path.d, bounds, width, height)}
+            fill={painted(path.fill, tint)}
+            stroke={painted(path.stroke, tint)}
+            strokeWidth={path.stroke ? (cargo ? weight : Math.max(weight, hair)) : undefined}
+            strokeLinejoin="round"
+            strokeLinecap="round"
+          />
+        );
+      })}
       {cellPen !== null && !crossed
         ? cells.map((cell) => (
-            <g key={`box-${cell.x}-${cell.y}`} fill="none" stroke={tint || "#000000"} strokeWidth={cellPen} strokeLinejoin="round" strokeLinecap="round">
-              <line x1={cell.x} y1={cell.y} x2={cell.x + cell.width} y2={cell.y + cell.height} />
-              <line x1={cell.x + cell.width} y1={cell.y} x2={cell.x} y2={cell.y + cell.height} />
+            <g key={`box-${cell.x}-${cell.y}`} fill="none" stroke={tint || "#000000"} strokeWidth={cellPen * unit} strokeLinejoin="round" strokeLinecap="round">
+              <line x1={(cell.x - bounds.x) * sx} y1={(cell.y - bounds.y) * sy} x2={(cell.x + cell.width - bounds.x) * sx} y2={(cell.y + cell.height - bounds.y) * sy} />
+              <line x1={(cell.x + cell.width - bounds.x) * sx} y1={(cell.y - bounds.y) * sy} x2={(cell.x - bounds.x) * sx} y2={(cell.y + cell.height - bounds.y) * sy} />
             </g>
           ))
         : null}
-      {selected ? <rect x={bounds.x} y={bounds.y} width={bounds.width} height={bounds.height} fill="none" stroke="#1b4f9c" strokeWidth={pen} /> : null}
+      {selected ? <rect x={0} y={0} width={box} height={tall} fill="none" stroke="#1b4f9c" strokeWidth={Math.max(fittedPen(width, height), hair)} /> : null}
     </svg>
   );
 }

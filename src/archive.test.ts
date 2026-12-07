@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { addFolder, addMifa, createArchive, openDocument, parseArchive, remember, removeFolder, removeMifa, renameFolder, restoreVersion, saveVersion } from "./archive";
+import { addFolder, addMifa, createArchive, moveFolder, moveMifa, openDocument, parseArchive, remember, removeFolder, removeMifa, renameFolder, restoreVersion, saveVersion } from "./archive";
 import { emptyDocument } from "./document";
 import { adoptPublished, applyShippedUpdates, publishedLibrary } from "./published-library";
 
@@ -106,6 +106,46 @@ describe("MIFA folders and versions", () => {
     const eisenach = moved.archive.folders.find((folder) => folder.id === "folder-stephan");
     expect(eisenach?.name).toBe("Eisenach");
     expect(eisenach?.mifas[0].document.marks?.some((mark) => mark.name === "Dock 5S1")).toBe(true);
+  });
+
+  it("moves a MIFA into another folder", () => {
+    const archive = addFolder(createArchive(emptyDocument(), "Plant"), "Line");
+    const source = archive.folders[0];
+    const target = archive.folders[1];
+    const moved = moveMifa(archive, source.mifas[0].id, target.id);
+    expect(moved.folders[0].mifas).toHaveLength(0);
+    expect(moved.folders[1].mifas.map((mifa) => mifa.id)).toEqual([source.mifas[0].id]);
+    expect(moved.openFolderId).toBe(target.id);
+    expect(moved.openMifaId).toBe(source.mifas[0].id);
+    expect(moveMifa(moved, moved.openMifaId, target.id)).toBe(moved);
+    const added = addMifa(moved, moved.folders[0].id, emptyDocument());
+    const parked = moved.folders[1].mifas[0].id;
+    const returned = moveMifa(added, parked, added.folders[0].id);
+    expect(returned.openMifaId).toBe(added.openMifaId);
+    expect(returned.openFolderId).toBe(added.openFolderId);
+    expect(returned.folders[0].mifas.map((mifa) => mifa.id)).toContain(parked);
+  });
+
+  it("nests a folder inside another and refuses a loop", () => {
+    const archive = addFolder(createArchive(emptyDocument(), "Plant"), "Line");
+    const plant = archive.folders[0].id;
+    const line = archive.folders[1].id;
+    const nested = moveFolder(archive, line, plant);
+    expect(nested.folders).toHaveLength(1);
+    expect(nested.folders[0].folders?.map((folder) => folder.id)).toEqual([line]);
+    expect(moveFolder(nested, plant, line)).toBe(nested);
+    expect(moveFolder(nested, line, plant)).toBe(nested);
+    const back = moveFolder(nested, line, null);
+    expect(back.folders.map((folder) => folder.id)).toEqual([plant, line]);
+    const again = moveFolder(back, line, plant);
+    const sheet = again.folders[0].mifas[0].id;
+    const parked = moveMifa(again, sheet, line);
+    expect(parked.folders[0].mifas).toHaveLength(0);
+    expect(parked.folders[0].folders?.[0].mifas.map((mifa) => mifa.id)).toEqual([sheet]);
+    const added = addFolder(parked, "Spare");
+    const spareId = added.folders[1].id;
+    const withSpare = moveFolder(added, spareId, plant);
+    expect(removeFolder(withSpare, spareId).folders[0].folders?.map((folder) => folder.id)).toEqual([line]);
   });
 
   it("leaves the last MIFA and the last folder in place", () => {

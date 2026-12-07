@@ -1,10 +1,11 @@
+import mifaLogo from "./assets/mifa-logo.png";
 import { ArchivePanel } from "./archive-panel";
-import { ARCHIVE_KEY, addFolder, addMifa, createArchive, openDocument, parseArchive, remember, removeFolder, removeMifa, renameFolder, restoreVersion, saveVersion, type Archive } from "./archive";
+import { ARCHIVE_KEY, addFolder, addMifa, createArchive, findArchiveFolder, folderTrail, moveFolder, moveMifa, openDocument, parseArchive, remember, removeFolder, removeMifa, renameFolder, restoreVersion, saveVersion, visitFolders, type Archive, type MifaVersion } from "./archive";
 import { adoptPublished, applyShippedUpdates, publishedLibrary, readShippedRevisions, SHIPPED_KEY } from "./published-library";
 import { linePattern, ProductionLineArt, productionLineBox, SymbolShape, VectorArt } from "./symbol-shape";
 import { Button, Input, Tip } from "./ui";
 import { cn } from "./cn";
-import { STAMPS, connectSymbols, omitSymbols, placeSymbol, retargetNode, type StampId } from "./canvas";
+import { STAMPS, connectSymbols, matchPlacedSize, omitSymbols, placeSymbol, retargetNode, type StampId } from "./canvas";
 import {
   arrange,
   arrowOnScreen,
@@ -108,13 +109,19 @@ import { TEAM, loadTeamLibrary, saveTeamLibrary } from "./team-library";
 import type { LibraryItem } from "./library";
 import { ART_BY_ID, SYMBOL_ART, artBounds, artBox, iconArtBox, transportArtwork, type SymbolArt } from "./symbol-art";
 import { familyDrawings, iconDrawing, libraryDrawings, symbolFamily, type LibraryDrawing } from "./symbol-variations";
-import { AlignHorizontalJustifyCenter, AlignHorizontalJustifyEnd, AlignHorizontalJustifyStart, AlignVerticalJustifyCenter, AlignVerticalJustifyEnd, AlignVerticalJustifyStart, ChevronDown, ChevronLeft, ChevronRight, Circle, Download, Eye, EyeOff, FlipVertical2, Folder, Hand, Layers, Link2, Lock, LockOpen, Minus, MousePointer2, PanelBottomClose, PanelBottomOpen, PenLine, Plus, Redo2, RotateCw, Shapes, Share2, Square, Trash2, Type, Undo2, Upload, X } from "lucide-react";
+import { AlignHorizontalJustifyCenter, AlignHorizontalJustifyEnd, AlignHorizontalJustifyStart, AlignVerticalJustifyCenter, AlignVerticalJustifyEnd, AlignVerticalJustifyStart, ChevronDown, ChevronLeft, ChevronRight, Circle, Download, Eye, EyeOff, FlipVertical2, Hand, Link2, Lock, LockOpen, Minus, MousePointer2, PanelBottom, PanelLeft, Pencil, PenLine, Plus, Redo2, RotateCcw, RotateCw, Save, Settings, Shapes, Share2, Square, Trash2, Type, Undo2, Upload, User, X } from "lucide-react";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type DragEvent as ReactDragEvent, type PointerEvent as ReactPointerEvent, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 
 const STORAGE_KEY = "mifa.canvas.v2";
 
-type History = { past: MifaDocument[]; present: MifaDocument; future: MifaDocument[] };
+type LibraryMark = { kind: "library"; archive: Archive };
+type HistoryStep = MifaDocument | LibraryMark;
+type History = { past: HistoryStep[]; present: MifaDocument; future: HistoryStep[] };
+
+function isLibrary(step: HistoryStep): step is LibraryMark {
+  return "kind" in step && step.kind === "library";
+}
 type Mode = "design" | "preview";
 type Tool = "hand" | "select" | "add" | "connect" | "text" | "rectangle" | "ellipse" | "line";
 
@@ -224,12 +231,69 @@ function scaledTextMark(mark: Mark, factor: number, slot: { x: number; y: number
   };
 }
 
+function readSidebarLayout() {
+  const fallback = { open: true, width: 260, folders: 280, data: 300 };
+  try {
+    const raw = JSON.parse(window.localStorage.getItem("mifa.sidebar.v1") || "null") as { open?: boolean; width?: number; folders?: number; data?: number } | null;
+    const width = Number(raw?.width);
+    const folders = Number(raw?.folders);
+    const data = Number(raw?.data);
+    return {
+      open: raw?.open !== false,
+      width: Number.isFinite(width) ? Math.min(520, Math.max(200, width)) : fallback.width,
+      folders: Number.isFinite(folders) ? Math.min(720, Math.max(120, folders)) : fallback.folders,
+      data: Number.isFinite(data) ? Math.min(720, Math.max(160, data)) : fallback.data,
+    };
+  } catch {
+    return fallback;
+  }
+}
+
+function savedSheet(archive: Archive, mifaId: string): MifaDocument | null {
+  let saved: MifaDocument | null = null;
+  visitFolders(archive.folders, (folder) => {
+    const mifa = folder.mifas.find((item) => item.id === mifaId);
+    if (mifa) saved = mifa.versions[0]?.document ?? null;
+  });
+  return saved;
+}
+
+function savedVersions(archive: Archive, mifaId: string): MifaVersion[] {
+  let versions: MifaVersion[] = [];
+  visitFolders(archive.folders, (folder) => {
+    const mifa = folder.mifas.find((item) => item.id === mifaId);
+    if (mifa) versions = mifa.versions;
+  });
+  return versions;
+}
+
+function formatVersionDay(iso: string) {
+  const date = new Date(iso);
+  if (Number.isNaN(date.getTime())) return iso;
+  const day = String(date.getDate()).padStart(2, "0");
+  const month = String(date.getMonth() + 1).padStart(2, "0");
+  return `${day}/${month}/${date.getFullYear()}`;
+}
+
+function formatVersionWhen(iso: string) {
+  const date = new Date(iso);
+  if (Number.isNaN(date.getTime())) return iso;
+  const time = date.toLocaleTimeString(undefined, { hour: "2-digit", minute: "2-digit" });
+  return `${formatVersionDay(iso)}, ${time}`;
+}
+
 export function MifaDesigner() {
   const [ready, setReady] = useState(false);
   const [history, setHistory] = useState<History>({ past: [], present: exampleDocument(), future: [] });
+  const historyRef = useRef(history);
+  historyRef.current = history;
+  const cleanSheet = useRef<{ id: string; json: string }>({ id: "", json: "" });
   const [archive, setArchive] = useState<Archive>(() => publishedLibrary());
   const archiveRef = useRef(archive);
-  const [archiveOpen, setArchiveOpen] = useState(false);
+  const sidebarLayout = readSidebarLayout();
+  const [archiveOpen, setArchiveOpen] = useState(sidebarLayout.open);
+  const [sidebarWidth, setSidebarWidth] = useState(sidebarLayout.width);
+  const [foldersHeight, setFoldersHeight] = useState(sidebarLayout.folders);
   const [browseFolderId, setBrowseFolderId] = useState<string | null>(null);
   const [mode, setMode] = useState<Mode>("design");
   const [tool, setTool] = useState<Tool>("select");
@@ -256,17 +320,21 @@ export function MifaDesigner() {
   const pinnedRef = useRef(pinned);
   pinnedRef.current = pinned;
   const [dataOpen, setDataOpen] = useState(true);
-  const [dataView, setDataView] = useState<"lanes" | "table">("lanes");
+  const [dataHeight, setDataHeight] = useState(sidebarLayout.data);
   const [shareOpen, setShareOpen] = useState(false);
+  const [versionsOpen, setVersionsOpen] = useState(false);
+  const [namingSheet, setNamingSheet] = useState(false);
+  const [sidebarReveal, setSidebarReveal] = useState(0);
+  const nameBeforeRename = useRef("");
+  const [accountOpen, setAccountOpen] = useState(false);
   const [shareLock, setShareLock] = useState(false);
   const [libraryOpen, setLibraryOpen] = useState(false);
   const [replaceIds, setReplaceIds] = useState<string[]>([]);
-  const [layersOpen, setLayersOpen] = useState(false);
   const [layerFolded, setLayerFolded] = useState<Record<string, boolean>>({});
-  const [laneFolded, setLaneFolded] = useState<Record<string, boolean>>({});
   const [hidden, setHidden] = useState<Record<string, true>>({});
   const [view, setView] = useState<View>({ zoom: 1, pan: { x: 32, y: 16 } });
   const formatBarRef = useRef<HTMLDivElement>(null);
+  const sidebarRef = useRef<HTMLDivElement>(null);
   const formatBarHeight = useRef(0);
   useLayoutEffect(() => {
     const height = formatBarRef.current?.offsetHeight ?? 0;
@@ -281,6 +349,7 @@ export function MifaDesigner() {
   const sheetRef = useRef<HTMLDivElement>(null);
   const fileRef = useRef<HTMLInputElement>(null);
   const shareRef = useRef<HTMLDivElement>(null);
+  const versionsRef = useRef<HTMLDivElement>(null);
   const sharingRef = useRef(false);
   const sharedRef = useRef(false);
   const libraryRevisionRef = useRef(0);
@@ -621,6 +690,27 @@ export function MifaDesigner() {
     return () => window.removeEventListener("pointerdown", close);
   }, [shareOpen]);
 
+  useEffect(() => {
+    if (!versionsOpen) return;
+    function close(event: PointerEvent) {
+      if (versionsRef.current?.contains(event.target as Node)) return;
+      setVersionsOpen(false);
+    }
+    function onKey(event: KeyboardEvent) {
+      if (event.key === "Escape") setVersionsOpen(false);
+    }
+    window.addEventListener("pointerdown", close);
+    window.addEventListener("keydown", onKey);
+    return () => {
+      window.removeEventListener("pointerdown", close);
+      window.removeEventListener("keydown", onKey);
+    };
+  }, [versionsOpen]);
+
+  useEffect(() => {
+    setVersionsOpen(false);
+  }, [history.present]);
+
   function leaveShare() {
     if (!sharedRef.current && !shareLock) return;
     sharedRef.current = false;
@@ -635,15 +725,38 @@ export function MifaDesigner() {
     if (next !== current) window.history.replaceState(null, "", next);
   }
 
-  function applyArchive(next: Archive, switchSheet: boolean) {
+  function writeArchive(next: Archive, switchSheet: boolean) {
     archiveRef.current = next;
     setArchive(next);
     window.localStorage.setItem(ARCHIVE_KEY, JSON.stringify(next));
     scheduleTeamSave(next);
     if (!switchSheet) return;
     leaveShare();
-    setHistory({ past: [], present: openDocument(next), future: [] });
     resetSelection();
+  }
+
+  function applyArchive(next: Archive, switchSheet: boolean) {
+    writeArchive(next, switchSheet);
+    if (!switchSheet) return;
+    const cleared: History = { past: [], present: openDocument(next), future: [] };
+    historyRef.current = cleared;
+    setHistory(cleared);
+  }
+
+  function recordLibraryChange(next: Archive) {
+    const before = archiveRef.current;
+    if (next === before) return;
+    const switched = next.openMifaId !== before.openMifaId;
+    writeArchive(next, switched);
+    const current = historyRef.current;
+    const mark: LibraryMark = { kind: "library", archive: before };
+    const recorded: History = {
+      past: [...current.past, mark].slice(-50),
+      present: switched ? openDocument(next) : current.present,
+      future: [],
+    };
+    historyRef.current = recorded;
+    setHistory(recorded);
   }
 
   function replace(next: MifaDocument) {
@@ -659,8 +772,26 @@ export function MifaDesigner() {
     setBrowseFolderId(next.folders.at(-1)?.id ?? next.openFolderId);
   }
 
-  function createMifa(folderId: string) {
-    const next = addMifa(archiveRef.current, folderId, emptyDocument());
+  function moveStoredFolder(folderId: string, targetId: string | null) {
+    const before = archiveRef.current;
+    const next = moveFolder(before, folderId, targetId);
+    if (next === before) return;
+    recordLibraryChange(next);
+    if (targetId) setBrowseFolderId(targetId);
+  }
+
+  function moveStoredMifa(mifaId: string, folderId: string) {
+    const before = archiveRef.current;
+    const next = moveMifa(before, mifaId, folderId);
+    if (next === before) return;
+    recordLibraryChange(next);
+    setBrowseFolderId(folderId);
+  }
+
+  function createMifa(folderId: string, name: string) {
+    const document = emptyDocument();
+    document.project.name = name.trim() || "Untitled MIFA";
+    const next = addMifa(archiveRef.current, folderId, document);
     applyArchive(next, true);
     setBrowseFolderId(folderId);
     setArchiveOpen(true);
@@ -669,8 +800,15 @@ export function MifaDesigner() {
 
   function saveCurrentVersion() {
     const next = saveVersion(archiveRef.current, doc);
+    cleanSheet.current = { id: next.openMifaId, json: JSON.stringify(doc) };
     applyArchive(next, false);
-    setNotice(`Saved ${doc.project.name}`);
+    setNotice("");
+  }
+
+  function revealInSidebar(folderId: string) {
+    setArchiveOpen(true);
+    setBrowseFolderId(folderId);
+    setSidebarReveal((count) => count + 1);
   }
 
   function restoreSaved(versionId: string) {
@@ -692,31 +830,63 @@ export function MifaDesigner() {
   }
 
   function deleteStoredFolder(folderId: string) {
-    const previous = archiveRef.current.openMifaId;
     const next = removeFolder(archiveRef.current, folderId);
-    applyArchive(next, next.openMifaId !== previous);
+    recordLibraryChange(next);
     setBrowseFolderId((current) => (current === folderId ? next.openFolderId : current));
   }
 
   function deleteStoredMifa(folderId: string, mifaId: string) {
-    const previous = archiveRef.current.openMifaId;
-    const next = removeMifa(archiveRef.current, folderId, mifaId);
-    applyArchive(next, next.openMifaId !== previous);
+    recordLibraryChange(removeMifa(archiveRef.current, folderId, mifaId));
   }
 
   function undo() {
-    setHistory((current) => {
-      const previous = current.past.at(-1);
-      if (!previous) return current;
-      return { past: current.past.slice(0, -1), present: previous, future: [current.present, ...current.future] };
+    const current = historyRef.current;
+    const previous = current.past.at(-1);
+    if (!previous) return;
+    if (isLibrary(previous)) {
+      const after = archiveRef.current;
+      const restored: History = {
+        past: current.past.slice(0, -1),
+        present: openDocument(previous.archive),
+        future: [{ kind: "library", archive: after }, ...current.future],
+      };
+      historyRef.current = restored;
+      writeArchive(previous.archive, previous.archive.openMifaId !== after.openMifaId);
+      setHistory(restored);
+      return;
+    }
+    setHistory((state) => {
+      const step = state.past.at(-1);
+      if (!step || isLibrary(step)) return state;
+      const restored = { past: state.past.slice(0, -1), present: step, future: [state.present, ...state.future] };
+      historyRef.current = restored;
+      return restored;
     });
   }
 
   function redo() {
-    setHistory((current) => {
-      const next = current.future[0];
-      if (!next) return current;
-      return { past: [...current.past, current.present], present: next, future: current.future.slice(1) };
+    const current = historyRef.current;
+    const step = current.future[0];
+    if (!step) return;
+    if (isLibrary(step)) {
+      const before = archiveRef.current;
+      const mark: LibraryMark = { kind: "library", archive: before };
+      const restored: History = {
+        past: [...current.past, mark].slice(-50),
+        present: openDocument(step.archive),
+        future: current.future.slice(1),
+      };
+      historyRef.current = restored;
+      writeArchive(step.archive, step.archive.openMifaId !== before.openMifaId);
+      setHistory(restored);
+      return;
+    }
+    setHistory((state) => {
+      const next = state.future[0];
+      if (!next || isLibrary(next)) return state;
+      const restored = { past: [...state.past, state.present], present: next, future: state.future.slice(1) };
+      historyRef.current = restored;
+      return restored;
     });
   }
 
@@ -755,14 +925,13 @@ export function MifaDesigner() {
       setRepeatLink(null);
       return;
     }
-    const cancelTool = Boolean(linkFrom || binding || armed || libraryOpen || layersOpen || tool !== "select" || lineDraftRef.current);
+    const cancelTool = Boolean(linkFrom || binding || armed || libraryOpen || tool !== "select" || lineDraftRef.current);
     lineDraftRef.current = null;
     setLineDraft(null);
     setMenu(null);
     setDropAt(null);
     setLibraryOpen(false);
     setReplaceIds([]);
-    setLayersOpen(false);
     setLinkFrom(null);
     setBinding(null);
     setArmed(null);
@@ -783,10 +952,7 @@ export function MifaDesigner() {
     setMenu(null);
     setDropAt(null);
     setReplaceIds([]);
-    if (next === "select" || next === "hand") {
-      setLibraryOpen(false);
-      setLayersOpen(false);
-    } else setLibraryOpen(false);
+    setLibraryOpen(false);
   };
   actions.current.groupSelection = () => {
     if (mode !== "design") return;
@@ -1360,10 +1526,27 @@ export function MifaDesigner() {
     setMode("design");
   }
 
+  function sizeOnSheet(item: LibraryItem | null) {
+    const symbol = item?.symbol ?? STAMPS.find((entry) => entry.id === stamp)?.symbol ?? "rectangle";
+    const preferred = new Set([selectedNodeId, ...group].filter((id): id is string => Boolean(id)));
+    const pieces = [
+      ...lineIcons.map((icon) => ({ id: icon.id, artwork: icon.art.id, width: icon.width, height: icon.height })),
+      ...sheet.nodes.map((node) => ({ id: node.id, artwork: doc.faces?.[node.id], symbol: node.symbol, face: Boolean(doc.faces?.[node.id]), width: node.width, height: node.height })),
+      ...marks
+        .filter((mark) => mark.width && mark.height)
+        .map((mark) => ({ id: mark.id, artwork: mark.artwork, symbol: mark.symbol, shape: mark.shape, width: mark.width ?? 0, height: mark.height ?? 0 })),
+    ];
+    return matchPlacedSize(
+      { artwork: item?.artwork, symbol },
+      [...pieces.filter((piece) => !preferred.has(piece.id)), ...pieces.filter((piece) => preferred.has(piece.id))],
+    );
+  }
+
   function placeChosen(item: LibraryItem | null, point: { x: number; y: number }) {
     if (item?.link) return;
+    const remembered = sizeOnSheet(item);
+    const size = remembered ?? (item ? chosenSize(item) : SYMBOL_SIZE[STAMPS.find((entry) => entry.id === stamp)?.symbol ?? "rectangle"]);
     if (item?.artwork && ART_BY_ID[item.artwork]) {
-      const size = chosenSize(item);
       const mark: Mark = { id: createId("mark"), name: item.name, symbol: "rectangle", artwork: item.artwork, x: snap(point.x), y: snap(point.y), width: size.width, height: size.height };
       commit((current) => ({ ...current, marks: [...(current.marks ?? []), mark] }));
       setSelectedNodeId(mark.id);
@@ -1375,7 +1558,6 @@ export function MifaDesigner() {
       return;
     }
     if (item && !item.stamp) {
-      const size = chosenSize(item);
       const mark = { id: createId("mark"), name: "", symbol: item.symbol, x: snap(point.x), y: snap(point.y), width: size.width, height: size.height };
       commit((current) => ({ ...current, marks: [...(current.marks ?? []), mark] }));
       setSelectedNodeId(mark.id);
@@ -1387,7 +1569,11 @@ export function MifaDesigner() {
       return;
     }
     const placed = placeSymbol(doc, selectedFlowId, item?.stamp ?? stamp, point);
-    commit(() => placed.document);
+    commit(() =>
+      remembered
+        ? { ...placed.document, sizes: { ...(placed.document.sizes ?? {}), [placed.nodeId]: { width: remembered.width, height: remembered.height } } }
+        : placed.document,
+    );
     setSelectedFlowId(placed.flowId);
     setSelectedNodeId(placed.nodeId);
     setGroup([placed.nodeId]);
@@ -2141,8 +2327,27 @@ export function MifaDesigner() {
     setHover(null);
   }, [mode]);
 
+  useEffect(() => {
+    window.localStorage.setItem("mifa.sidebar.v1", JSON.stringify({ open: archiveOpen, width: sidebarWidth, folders: foldersHeight, data: dataHeight }));
+  }, [archiveOpen, sidebarWidth, foldersHeight, dataHeight]);
+
+  useEffect(() => {
+    if (!accountOpen) return;
+    const close = () => setAccountOpen(false);
+    window.addEventListener("pointerdown", close);
+    return () => window.removeEventListener("pointerdown", close);
+  }, [accountOpen]);
+
   if (!ready) return <div className="h-full bg-[#f4f6f8]" />;
 
+  if (cleanSheet.current.id !== archive.openMifaId) {
+    const saved = savedSheet(archive, archive.openMifaId);
+    cleanSheet.current = { id: archive.openMifaId, json: JSON.stringify(saved ?? doc) };
+  }
+  const versionChanged = JSON.stringify(doc) !== cleanSheet.current.json;
+  const versions = savedVersions(archive, archive.openMifaId);
+  const latestVersion = versions[0];
+  const crumbs = folderTrail(archive.folders, archive.openFolderId);
   const project = doc.project;
 
   function renderPiece(id: string) {
@@ -2198,6 +2403,7 @@ export function MifaDesigner() {
               pose={doc.poses?.[node.id]}
               color={doc.poses?.[node.id]?.color}
               selected={selectedNodeId === node.id || group.includes(node.id)}
+              zoom={view.zoom}
             />
           ) : (
             <SymbolShape
@@ -2333,7 +2539,7 @@ export function MifaDesigner() {
           </Posed>
         ) : mark.artwork && ART_BY_ID[mark.artwork] ? (
           <Posed width={mark.width ?? 128} height={mark.height ?? 72} pose={mark}>
-            <VectorArt art={ART_BY_ID[mark.artwork]} width={innerSize(mark.width ?? 128, mark.height ?? 72, mark.turn).width} height={innerSize(mark.width ?? 128, mark.height ?? 72, mark.turn).height} selected={selectedNodeId === mark.id || group.includes(mark.id)} ink={mark.color} />
+            <VectorArt art={ART_BY_ID[mark.artwork]} width={innerSize(mark.width ?? 128, mark.height ?? 72, mark.turn).width} height={innerSize(mark.width ?? 128, mark.height ?? 72, mark.turn).height} selected={selectedNodeId === mark.id || group.includes(mark.id)} ink={mark.color} zoom={view.zoom} />
           </Posed>
         ) : mark.shape ? (
           <>
@@ -2668,25 +2874,107 @@ export function MifaDesigner() {
       }}
       onDrop={onFileDrop}
     >
-      <header className="flex h-14 shrink-0 items-center gap-2 border-b border-[#d0d7de] bg-white px-3">
-        <Button variant={archiveOpen ? "secondary" : "outline"} size="default" className="h-8 max-w-52 overflow-hidden" title={archiveOpen ? "Hide MIFAs" : "Show MIFAs"} aria-label="MIFAs" aria-pressed={archiveOpen} onClick={() => setArchiveOpen((open) => !open)}>
-          <Folder />
-          <span className="truncate">{archive.folders.find((folder) => folder.id === archive.openFolderId)?.name ?? "MIFAs"}</span>
+      <header className="relative z-50 flex h-14 shrink-0 items-center gap-2 border-b border-[#d0d7de] bg-white px-3">
+        <img src={mifaLogo} alt="MIFA" className="pointer-events-none absolute top-1/2 left-1/2 z-0 h-12 w-auto -translate-x-1/2 -translate-y-1/2 select-none" />
+        <div className="relative z-10 flex min-w-0 max-w-[calc(50%-5rem)] flex-1 items-center gap-2 overflow-hidden">
+        <Button variant={archiveOpen ? "secondary" : "outline"} size="icon-sm" className="size-8 shrink-0" title={archiveOpen ? "Hide sidebar" : "Show sidebar"} aria-label={archiveOpen ? "Hide sidebar" : "Show sidebar"} aria-pressed={archiveOpen} onClick={() => setArchiveOpen((open) => !open)}>
+          <PanelLeft />
         </Button>
-          <Input
-            aria-label="MIFA name"
-            value={project.name}
-            onChange={(event) => patchProject("name", event.target.value)}
-          className="h-8 w-52 border-transparent px-1 font-medium focus-visible:ring-0"
-          />
-        {notice ? <p className="truncate text-[12px] text-[#5f6368]">{notice}</p> : null}
+        <nav aria-label="Sheet location" className="group/crumbs flex min-w-0 items-center">
+          {crumbs.map((folder, index) => (
+            <span key={folder.id} className="flex min-w-0 items-center">
+              {index > 0 ? <span className="px-0.5 text-[13px] text-[#9aa0a6]">/</span> : null}
+              <button type="button" title={folder.name} className="max-w-36 truncate rounded px-1 py-1 text-[13px] text-[#5f6368] hover:bg-[#f4f6f8] hover:text-[#202124]" onClick={() => revealInSidebar(folder.id)}>
+                {folder.name}
+              </button>
+            </span>
+          ))}
+          <span className="px-0.5 text-[13px] text-[#9aa0a6]">/</span>
+          {namingSheet ? (
+            <Input
+              aria-label="MIFA name"
+              autoFocus
+              value={project.name}
+              onChange={(event) => patchProject("name", event.target.value)}
+              onBlur={() => setNamingSheet(false)}
+              onKeyDown={(event) => {
+                if (event.key === "Enter") event.currentTarget.blur();
+                if (event.key === "Escape") {
+                  patchProject("name", nameBeforeRename.current);
+                  setNamingSheet(false);
+                }
+              }}
+              className="h-8 w-44 border-transparent px-1 font-medium focus-visible:ring-0"
+            />
+          ) : (
+            <button type="button" title={project.name || "Untitled MIFA"} className="max-w-52 truncate rounded px-1 py-1 text-left text-[13px] font-medium hover:bg-[#f4f6f8]" onClick={() => setArchiveOpen(false)}>
+              {project.name || "Untitled MIFA"}
+            </button>
+          )}
+          {namingSheet ? null : (
+            <button
+              type="button"
+              aria-label="Rename MIFA"
+              title="Rename"
+              className="flex size-6 shrink-0 items-center justify-center rounded text-[#9aa0a6] opacity-0 group-hover/crumbs:opacity-100 focus-visible:opacity-100 hover:text-[#202124]"
+              onClick={() => {
+                nameBeforeRename.current = project.name;
+                setNamingSheet(true);
+              }}
+            >
+              <Pencil className="size-3.5" />
+            </button>
+          )}
+        </nav>
+        {notice && !notice.startsWith("Saved ") ? <p className="truncate text-[12px] text-[#5f6368]">{notice}</p> : null}
         <Button variant="ghost" size="icon-sm" aria-label="Undo" title="Undo (⌘Z)" disabled={!history.past.length} onClick={undo}>
           <Undo2 />
         </Button>
         <Button variant="ghost" size="icon-sm" aria-label="Redo" title="Redo (⇧⌘Z)" disabled={!history.future.length} onClick={redo}>
           <Redo2 />
         </Button>
-        <div className="ml-auto flex items-center gap-1">
+        </div>
+        <div className="relative z-10 ml-auto flex min-w-0 max-w-[calc(50%-5rem)] items-center gap-1">
+          {versionChanged ? (
+            <button type="button" className="mr-1 flex h-8 items-center gap-1.5 rounded-md px-2 text-[13px] font-medium text-[#1b4f9c] hover:bg-[#e8f0fe]" onClick={saveCurrentVersion}>
+              <Save className="size-3.5" />
+              Save version
+            </button>
+          ) : (
+            <div className="relative mr-1" ref={versionsRef}>
+              {latestVersion ? (
+                <button type="button" aria-expanded={versionsOpen} className="flex h-8 max-w-72 items-center truncate rounded-md px-2 text-[13px] text-[#5f6368] hover:bg-[#f4f6f8]" onClick={() => setVersionsOpen((open) => !open)}>
+                  {versions.length === 1 ? "1 saved version" : `${versions.length} saved versions`}, last save {formatVersionDay(latestVersion.savedAt)}
+                </button>
+              ) : (
+                <p className="truncate px-2 text-[13px] whitespace-nowrap text-[#5f6368]">No saved versions</p>
+              )}
+              {versionsOpen && latestVersion ? (
+                <div className="absolute top-full right-0 z-50 mt-1 max-h-80 w-72 overflow-auto rounded-lg border border-[#d0d7de] bg-white p-1 shadow-lg" onPointerDown={(event) => event.stopPropagation()}>
+                  {versions.map((version) => (
+                    <div key={version.id} className="flex items-center gap-2 rounded-md px-2 py-1.5 hover:bg-[#f4f6f8]">
+                      <div className="min-w-0 flex-1">
+                        <p className="truncate text-[13px]">{version.name || "Untitled MIFA"}</p>
+                        <p className="text-[11px] text-[#5f6368]">{formatVersionWhen(version.savedAt)}</p>
+                      </div>
+                      <button
+                        type="button"
+                        aria-label={`Restore ${version.name || "version"}`}
+                        title="Restore"
+                        className="flex size-6 shrink-0 items-center justify-center rounded text-[#5f6368] hover:text-[#202124]"
+                        onClick={() => {
+                          setVersionsOpen(false);
+                          restoreSaved(version.id);
+                        }}
+                      >
+                        <RotateCcw className="size-3.5" />
+                      </button>
+                    </div>
+                  ))}
+                </div>
+              ) : null}
+            </div>
+          )}
           <div className="ml-1 flex items-center gap-0.5 rounded-lg bg-[#e8eaed] p-0.5">
             <Tip label={shareLock ? "This link is for looking only" : "Edit"}>
             <button
@@ -2745,74 +3033,115 @@ export function MifaDesigner() {
           </div>
         </div>
       </header>
-      {archiveOpen ? (
-        <ArchivePanel
-          archive={archive}
-          browseFolderId={browseFolderId && archive.folders.some((folder) => folder.id === browseFolderId) ? browseFolderId : archive.openFolderId}
-          onBrowse={setBrowseFolderId}
-          onOpen={openStoredMifa}
-          onAddFolder={createFolder}
-          onRenameFolder={(folderId, name) => applyArchive(renameFolder(archiveRef.current, folderId, name), false)}
-          onRemoveFolder={deleteStoredFolder}
-          onAddMifa={createMifa}
-          onRemoveMifa={deleteStoredMifa}
-          onSave={saveCurrentVersion}
-          onRestore={restoreSaved}
-        />
-      ) : null}
-
       <div className="relative flex min-h-0 flex-1">
+      {archiveOpen || mode === "design" ? (
+      <div className="relative flex h-full shrink-0" style={{ width: (archiveOpen ? sidebarWidth : 0) + (mode === "design" ? 64 : 0) }}>
+      {archiveOpen ? (
+        <div ref={sidebarRef} aria-label="Folders and layers" className="relative flex h-full min-h-0 shrink-0 flex-col overflow-hidden border-r border-[#d0d7de] bg-white pb-11" style={{ width: sidebarWidth }}>
+          <div className="flex min-h-0 flex-col" style={mode === "design" ? { height: foldersHeight, maxHeight: "calc(100% - 140px)" } : { flex: 1 }}>
+            <ArchivePanel
+              archive={archive}
+              browseFolderId={browseFolderId && findArchiveFolder(archive, browseFolderId) ? browseFolderId : archive.openFolderId}
+              onBrowse={setBrowseFolderId}
+              onOpen={openStoredMifa}
+              onAddFolder={createFolder}
+              onRenameFolder={(folderId, name) => applyArchive(renameFolder(archiveRef.current, folderId, name), false)}
+              onRemoveFolder={deleteStoredFolder}
+              onAddMifa={createMifa}
+              onMoveMifa={moveStoredMifa}
+              onMoveFolder={moveStoredFolder}
+              onRemoveMifa={deleteStoredMifa}
+              reveal={sidebarReveal}
+            />
+          </div>
+          {mode === "design" ? (
+            <>
+              <div
+                role="separator"
+                aria-orientation="horizontal"
+                aria-label="Resize folders and layers"
+                className="flex h-2 shrink-0 cursor-row-resize items-center hover:bg-[#e8f0fe]"
+                onPointerDown={(event) => {
+                  const handle = event.currentTarget;
+                  const startY = event.clientY;
+                  const start = foldersHeight;
+                  handle.setPointerCapture(event.pointerId);
+                  handle.onpointermove = (move) => {
+                    const room = (sidebarRef.current?.clientHeight ?? 480) - 140;
+                    setFoldersHeight(Math.min(room, Math.max(120, start + move.clientY - startY)));
+                  };
+                  handle.onpointerup = () => {
+                    handle.onpointermove = null;
+                    handle.onpointerup = null;
+                  };
+                }}
+              >
+                <div className="h-px w-full bg-[#d0d7de]" />
+              </div>
+              <div className="flex min-h-[120px] min-w-0 flex-1 flex-col">
+                <LayerPanel
+                  sections={layerSections}
+                  selected={group.length ? group : selectedNodeId ? [selectedNodeId] : []}
+                  fixed={doc.fixed}
+                  hidden={hidden}
+                  folded={layerFolded}
+                  onToggleFold={(id) => setLayerFolded((current) => ({ ...current, [id]: !current[id] }))}
+                  onToggleHidden={(id) => toggleHidden([id])}
+                  onSelect={(id, extend) => {
+                    if (extend) toggleSelection(id);
+                    else {
+                      setSelectedNodeId(id);
+                      setGroup([id]);
+                      setSelectedEdgeId(null);
+                      setSelectedFlowId(sheet.nodes.find((node) => node.id === id)?.flowIds[0] ?? null);
+                      setEditingTextId(null);
+                      setLinkFrom(null);
+                    }
+                  }}
+                  onLock={(id) => toggleLayerLock([id])}
+                />
+              </div>
+            </>
+          ) : null}
+          <div
+            role="separator"
+            aria-orientation="vertical"
+            aria-label="Resize sidebar"
+            className="absolute top-0 right-0 z-10 h-full w-1.5 cursor-col-resize hover:bg-[#1b4f9c]/30"
+            onPointerDown={(event) => {
+              const handle = event.currentTarget;
+              const startX = event.clientX;
+              const start = sidebarWidth;
+              handle.setPointerCapture(event.pointerId);
+              handle.onpointermove = (move) => setSidebarWidth(Math.min(520, Math.max(200, start + move.clientX - startX)));
+              handle.onpointerup = () => {
+                handle.onpointermove = null;
+                handle.onpointerup = null;
+              };
+            }}
+          />
+        </div>
+      ) : null}
       {mode === "design" ? (
         <SymbolRail
           tool={tool}
           armed={armed}
           libraryOpen={libraryOpen}
-          layersOpen={layersOpen}
           onSelect={() => actions.current.chooseTool("select")}
           onHand={() => actions.current.chooseTool("hand")}
           onSymbols={() => {
             setDropAt(null);
             setReplaceIds([]);
-            setLayersOpen(false);
             setLibraryOpen((open) => !open);
-          }}
-          onLayers={() => {
-            setDropAt(null);
-            setReplaceIds([]);
-            setLibraryOpen(false);
-            setLayersOpen((open) => !open);
           }}
           onBasic={(next) => actions.current.chooseTool(next)}
         />
       ) : null}
-      {layersOpen && mode === "design" ? (
-        <div className="absolute top-0 bottom-0 left-[4.75rem] z-40 w-72 border-r border-[#d0d7de] bg-white shadow-lg">
-          <LayerPanel
-            sections={layerSections}
-            selected={group.length ? group : selectedNodeId ? [selectedNodeId] : []}
-            fixed={doc.fixed}
-            hidden={hidden}
-            folded={layerFolded}
-            onToggleFold={(id) => setLayerFolded((current) => ({ ...current, [id]: !current[id] }))}
-            onToggleHidden={(id) => toggleHidden([id])}
-            onSelect={(id, extend) => {
-              if (extend) toggleSelection(id);
-              else {
-                setSelectedNodeId(id);
-                setGroup([id]);
-                setSelectedEdgeId(null);
-                setSelectedFlowId(sheet.nodes.find((node) => node.id === id)?.flowIds[0] ?? null);
-                setEditingTextId(null);
-                setLinkFrom(null);
-              }
-            }}
-            onLock={(id) => toggleLayerLock([id])}
-            onClose={() => setLayersOpen(false)}
-          />
-        </div>
+      <AccountBar wide={archiveOpen} open={accountOpen} onToggle={() => setAccountOpen((open) => !open)} />
+      </div>
       ) : null}
       {libraryOpen && mode === "design" ? (
-        <div className="absolute top-0 bottom-0 left-[4.75rem] z-40 w-[680px] border-r border-[#d0d7de] bg-white shadow-lg">
+        <div className="absolute top-0 bottom-0 z-40 w-[680px] border-r border-[#d0d7de] bg-white shadow-lg" style={{ left: (archiveOpen ? sidebarWidth : 0) + 64 }}>
           <SymbolLibrary
             heading={replaceIds.length ? "Replace symbol" : "Symbols"}
             armedId={armed?.id ?? null}
@@ -2844,7 +3173,7 @@ export function MifaDesigner() {
               const hit = document.elementFromPoint(client.clientX, client.clientY);
               if (!viewport || !hit || !viewport.contains(hit)) return;
               const point = sheetPoint(client);
-              const size = chosenSize(item);
+              const size = sizeOnSheet(item) ?? chosenSize(item);
               placeChosen(item, { x: point.x - size.width / 2, y: point.y - size.height / 2 });
             }}
           />
@@ -3064,7 +3393,7 @@ export function MifaDesigner() {
                       onPointerDown={(event) => onEdgePointerDown(event, edge.id)}
                       onContextMenu={(event) => mode === "design" && openEdgeMenu(event, edge.id, null)}
                     >
-                      {mode === "design" ? <title>Right-click to add or remove a corner</title> : null}
+                      {mode === "design" ? <title>Right-click for line options</title> : null}
                     </path>
                     {selected ? <path d={strokeAround(route.points, icons) || route.path} fill="none" stroke="#1b4f9c" strokeWidth={uiPx(view.zoom, 6)} opacity={0.2} style={{ pointerEvents: "none" }} /> : null}
                     <path
@@ -3241,7 +3570,7 @@ export function MifaDesigner() {
                         key={`${edge.id}-hit-${index}`}
               role="button"
                         aria-label={lineName}
-                        title="Drag to move this line. Right-click to add a corner."
+                        title="Drag to move this line. Right-click for line options."
                         className="absolute z-[15] cursor-grab active:cursor-grabbing"
               style={{
                           left: (segment.x1 + segment.x2) / 2,
@@ -3277,7 +3606,7 @@ export function MifaDesigner() {
                       <div
                         key={`${edge.id}-corner-${index}`}
                         aria-label="Move corner"
-                        title={route.corners.length ? "Drag to move this corner. The end on the symbol moves with it. Right-click to remove it." : "Drag to bend this line. Right-click to add a corner."}
+                        title={route.corners.length ? "Drag to move this corner. Double-click to remove it." : "Drag to bend this line. Right-click for line options."}
                         className="absolute z-20 -translate-x-1/2 -translate-y-1/2 cursor-grab rounded-full border border-[#1b4f9c] bg-white active:cursor-grabbing"
                         style={{ left: corner.x, top: corner.y, width: mark, height: mark, borderWidth: hair }}
                         onPointerDown={(event) => onEdgePointerDown(event, edge.id, index)}
@@ -3350,7 +3679,7 @@ export function MifaDesigner() {
               onPointerUp={onNodePointerUp}
               >
                 <Posed width={icon.width} height={icon.height} pose={icon}>
-                  <VectorArt art={icon.art} width={innerSize(icon.width, icon.height, icon.turn).width} height={innerSize(icon.width, icon.height, icon.turn).height} selected={selectedNodeId === icon.id || group.includes(icon.id)} ink={icon.color} />
+                  <VectorArt art={icon.art} width={innerSize(icon.width, icon.height, icon.turn).width} height={innerSize(icon.width, icon.height, icon.turn).height} selected={selectedNodeId === icon.id || group.includes(icon.id)} ink={icon.color} zoom={view.zoom} />
                 </Posed>
             </div>
           ))}
@@ -3386,63 +3715,86 @@ export function MifaDesigner() {
             {mode === "design" && tool !== "hand" ? <SheetEdges zoom={view.zoom} onResizeStart={onSheetEdge} /> : null}
         </div>
         </div>
-        <div data-canvas-controls className="absolute right-3 bottom-3 flex items-center gap-1 rounded-lg border border-[#d0d7de] bg-white p-0.5 shadow-sm">
-          <Button variant="ghost" size="icon-sm" aria-label="Zoom out" title="Zoom out" onClick={() => zoomBy(1 / 1.15)}>
-            <Minus />
-          </Button>
-          <Tip label="Reset zoom">
-            <button
-              type="button"
-              className="h-7 min-w-12 rounded-md px-1 text-[12px] font-medium tabular-nums hover:bg-[#e8eaed]"
-              aria-label="Reset zoom"
-              onClick={() => {
-                const next = { zoom: 1, pan: { x: 32, y: 16 } };
-                viewRef.current = next;
-                setView(next);
-              }}
-            >
-              {Math.round(view.zoom * 100)}%
-            </button>
-          </Tip>
-          <Button variant="ghost" size="icon-sm" aria-label="Zoom in" title="Zoom in" onClick={() => zoomBy(1.15)}>
-            <Plus />
-          </Button>
+        <div data-canvas-controls className="absolute right-3 bottom-3 z-50 flex w-8 flex-col items-stretch gap-2">
+          <div className="flex flex-col overflow-hidden rounded-lg border border-[#d0d7de] bg-white shadow-sm">
+            <Tip label="Zoom in">
+              <button type="button" aria-label="Zoom in" className="flex h-8 w-full items-center justify-center text-[#202124] hover:bg-[#f4f6f8]" onClick={() => zoomBy(1.15)}>
+                <Plus className="size-4" />
+              </button>
+            </Tip>
+            <Tip label="Reset zoom">
+              <button
+                type="button"
+                className="flex h-5 w-full items-center justify-center border-y border-[#d0d7de] text-[9px] leading-none font-medium tabular-nums text-[#5f6368] hover:bg-[#f4f6f8]"
+                aria-label="Reset zoom"
+                onClick={() => {
+                  const next = { zoom: 1, pan: { x: 32, y: 16 } };
+                  viewRef.current = next;
+                  setView(next);
+                }}
+              >
+                {Math.round(view.zoom * 100)}
+              </button>
+            </Tip>
+            <Tip label="Zoom out">
+              <button type="button" aria-label="Zoom out" className="flex h-8 w-full items-center justify-center text-[#202124] hover:bg-[#f4f6f8]" onClick={() => zoomBy(1 / 1.15)}>
+                <Minus className="size-4" />
+              </button>
+            </Tip>
+          </div>
+          {mode === "design" && !dataOpen ? (
+            <Button variant="outline" size="icon-sm" className="size-8 bg-white shadow-sm" title="Show the data bar" aria-label="Show data bar" aria-pressed={false} onClick={() => setDataOpen(true)}>
+              <PanelBottom />
+            </Button>
+          ) : null}
         </div>
         {previewFocus ? <FlowNote sheet={sheet} hover={previewFocus} links={drawnEdges} /> : null}
       </div>
 
       {mode === "design" && dataOpen ? (
-        <section className="flex h-[300px] shrink-0 flex-col border-t border-[#d0d7de] bg-white">
-        <div className="flex flex-wrap items-end gap-2 border-b border-[#d0d7de] px-3 py-2">
-          <Field label="Plant" value={project.plant} onChange={(value) => patchProject("plant", value)} />
-          <Field label="Shop" value={project.shop} onChange={(value) => patchProject("shop", value)} />
-          <label className="grid gap-0.5 text-[10px] font-medium tracking-wide text-[#5f6368] uppercase">
-            Scenario
+        <section className="relative flex shrink-0 flex-col border-t border-[#d0d7de] bg-white" style={{ height: dataHeight }}>
+        <div
+          role="separator"
+          aria-orientation="horizontal"
+          aria-label="Resize data bar"
+          title="Drag to resize the data bar"
+          className="absolute -top-1 right-0 left-0 z-20 h-2 cursor-row-resize hover:bg-[#1b4f9c]/30"
+          onPointerDown={(event) => {
+            event.preventDefault();
+            const handle = event.currentTarget;
+            const startY = event.clientY;
+            const start = dataHeight;
+            handle.setPointerCapture(event.pointerId);
+            handle.onpointermove = (move) => setDataHeight(Math.min(720, Math.max(160, start + startY - move.clientY)));
+            handle.onpointerup = () => {
+              handle.onpointermove = null;
+              handle.onpointerup = null;
+            };
+          }}
+        />
+        <div className="flex items-center gap-1.5 overflow-x-auto border-b border-[#d0d7de] px-3 py-1.5">
+          <Field label="Plant" value={project.plant} onChange={(value) => patchProject("plant", value)} width="w-40" />
+          <Field label="Shop" value={project.shop} onChange={(value) => patchProject("shop", value)} width="w-36" />
+          <label className="relative grid h-8 w-[5.5rem] shrink-0 content-center rounded-lg border border-[#d0d7de] bg-white px-1.5 focus-within:border-[#1b4f9c] focus-within:ring-3 focus-within:ring-[#1b4f9c]/30">
+            <span className="truncate text-[9px] leading-[10px] font-medium tracking-wide text-[#5f6368] uppercase">Scenario</span>
             <select
               aria-label="Scenario"
               value={project.scenario}
               onChange={(event) => patchProject("scenario", event.target.value)}
-              className="h-7 rounded-md border border-[#d0d7de] bg-white px-1.5 text-sm text-[#202124]"
+              className="h-[13px] w-full appearance-none bg-transparent pr-3 text-left text-[13px] leading-[13px] text-[#202124] outline-none"
             >
               {["Current", "Future", "Ideal"].map((item) => (
                 <option key={item}>{item}</option>
               ))}
             </select>
+            <ChevronDown className="pointer-events-none absolute right-1 bottom-1 size-3 text-[#5f6368]" />
           </label>
           <Field label="veh/h" value={project.rate} onChange={(value) => patchProject("rate", value)} width="w-16" />
-          <Field label="Shifts" value={project.shifts} onChange={(value) => patchProject("shifts", value)} width="w-16" />
-          <Field label="veh/day" value={project.perDay} onChange={(value) => patchProject("perDay", value)} width="w-20" />
-          <Field label="Diversity" value={project.diversity} onChange={(value) => patchProject("diversity", value)} width="w-36" />
+          <Field label="Shifts" value={project.shifts} onChange={(value) => patchProject("shifts", value)} width="w-14" />
+          <Field label="veh/day" value={project.perDay} onChange={(value) => patchProject("perDay", value)} width="w-[4.5rem]" />
+          <Field label="Diversity" value={project.diversity} onChange={(value) => patchProject("diversity", value)} width="w-44" />
           <Field label="Updated" value={project.updated} onChange={(value) => patchProject("updated", value)} width="w-28" />
-          <div className="ml-auto flex items-center gap-1">
-              <div role="tablist" aria-label="Data bar" className="mr-1 flex rounded-md border border-[#d0d7de] p-0.5">
-                <button type="button" role="tab" aria-selected={dataView === "lanes"} className={cn("h-7 rounded px-2 text-[12px]", dataView === "lanes" ? "bg-[#e8f0fe] font-medium text-[#1b4f9c]" : "text-[#3c4043] hover:bg-[#e8eaed]")} onClick={() => setDataView("lanes")}>
-                  Lanes
-                </button>
-                <button type="button" role="tab" aria-selected={dataView === "table"} className={cn("h-7 rounded px-2 text-[12px]", dataView === "table" ? "bg-[#e8f0fe] font-medium text-[#1b4f9c]" : "text-[#3c4043] hover:bg-[#e8eaed]")} onClick={() => setDataView("table")}>
-                  Table
-                </button>
-              </div>
+          <div className="ml-auto flex shrink-0 items-center gap-1">
               <input
                 ref={fileRef}
                 type="file"
@@ -3454,77 +3806,22 @@ export function MifaDesigner() {
                   if (file) void onImport(file);
                 }}
               />
-              <Button variant="outline" size="icon-sm" className="size-8" title="Import Excel or a share file" aria-label="Import" onClick={() => fileRef.current?.click()}>
+              <Button variant="outline" size="icon-sm" className="size-8" title="Import Excel" aria-label="Import Excel" onClick={() => fileRef.current?.click()}>
                 <Upload />
-            </Button>
+              </Button>
               <Button variant="outline" size="icon-sm" className="size-8" title="Export Excel" aria-label="Export Excel" onClick={() => downloadWorkbook(doc)}>
                 <Download />
-            </Button>
-              <Button variant="outline" size="icon-sm" className="size-8" title="Hide the data bar" aria-label="Hide data" onClick={() => setDataOpen(false)}>
-                <PanelBottomClose />
               </Button>
-              <span className="mx-1 h-5 w-px bg-[#d0d7de]" />
               <Button variant="outline" size="icon-sm" className="size-8" title="Add flow" aria-label="Add flow" onClick={addFlow}>
                 <Plus />
-            </Button>
+              </Button>
+              <Button variant="secondary" size="icon-sm" className="size-8" title="Hide the data bar" aria-label="Hide data bar" aria-pressed onClick={() => setDataOpen(false)}>
+                <PanelBottom />
+              </Button>
           </div>
         </div>
         <div data-sheet-data="" className="min-h-0 flex-1 overflow-auto">
-          {dataView === "lanes" ? (
-            <FlowLanes
-              flows={doc.flows}
-              nodes={sheet.nodes}
-              edges={visibleEdges}
-              marks={marks}
-              icons={lineIcons.map((icon) => ({ id: icon.id, edgeId: icon.edgeId, name: icon.art.name }))}
-              boxes={boxesRef.current}
-              fixed={doc.fixed}
-              hidden={hidden}
-              folded={laneFolded}
-              selectedNodeId={selectedNodeId}
-              selectedEdgeId={selectedEdgeId}
-              selectedFlowId={selectedFlowId}
-              group={group}
-              binding={binding}
-              onToggleFold={(id) => setLaneFolded((current) => ({ ...current, [id]: !current[id] }))}
-              onToggleHidden={toggleHidden}
-              onLock={(id) => toggleLayerLock([id])}
-              onFlow={(id) => {
-                setSelectedFlowId(id);
-                setSelectedNodeId(null);
-                setSelectedEdgeId(null);
-                setGroup([]);
-              }}
-              onPiece={(id, flowId, role) => {
-                setSelectedFlowId(flowId);
-                setLinkFrom(null);
-                setTool("select");
-                if (role === "edge") {
-                  setSelectedEdgeId(id);
-                  setSelectedNodeId(null);
-                  setGroup([]);
-                } else {
-                  setSelectedNodeId(id);
-                  setGroup([id]);
-                  setSelectedEdgeId(null);
-                }
-              }}
-              onPatch={patchFlow}
-              onDelete={deleteFlow}
-              onBind={(flowId, column) => {
-                setSelectedFlowId(flowId);
-                setSelectedNodeId(null);
-                setSelectedEdgeId(null);
-                setGroup([]);
-                setLinkFrom(null);
-                setTool("select");
-                setArmed(null);
-                setBinding({ flowId, column });
-                setNotice("");
-              }}
-            />
-          ) : (
-          <table className="border-collapse text-left text-[12px]">
+          <table className="min-h-full border-collapse text-left text-[12px]">
             <thead className="sticky top-0 z-10 bg-[#f4f6f8]">
               <tr>
                 {FLOW_GROUPS.map((group) => (
@@ -3627,17 +3924,16 @@ export function MifaDesigner() {
                   </tr>
                 );
               })}
+              <tr aria-hidden="true" className="h-full">
+                {FLOW_COLUMNS.map((column) => (
+                  <td key={column.key} className="border-r border-[#e6e9ed]" />
+                ))}
+                <td />
+              </tr>
             </tbody>
           </table>
-          )}
         </div>
       </section>
-      ) : mode === "design" ? (
-        <div className="flex h-10 shrink-0 items-center justify-end border-t border-[#d0d7de] bg-white px-3">
-          <Button variant="outline" size="icon-sm" className="size-8" title="Show the data bar" aria-label="Show data" onClick={() => setDataOpen(true)}>
-            <PanelBottomOpen />
-          </Button>
-        </div>
       ) : null}
       </div>
       </div>
@@ -3706,7 +4002,6 @@ export function MifaDesigner() {
                 setDropAt(null);
                 setArmed(null);
                 setLinkFrom(null);
-                setLayersOpen(false);
                 setLibraryOpen(true);
                 setTool("select");
               }}
@@ -4070,7 +4365,6 @@ function LayerPanel({
   onToggleHidden,
   onSelect,
   onLock,
-  onClose,
 }: {
   sections: LayerSection[];
   selected: string[];
@@ -4081,15 +4375,11 @@ function LayerPanel({
   onToggleHidden: (id: string) => void;
   onSelect: (id: string, extend: boolean) => void;
   onLock: (id: string) => void;
-  onClose: () => void;
 }) {
   return (
     <div className="flex h-full min-h-0 flex-col">
-      <div className="flex h-11 shrink-0 items-center justify-between border-b border-[#d0d7de] px-3">
-        <p className="text-sm font-medium">Layers</p>
-        <button type="button" aria-label="Close layers" className="flex size-7 items-center justify-center rounded-md text-[#5f6368] hover:bg-[#e8eaed]" onClick={onClose}>
-          <X className="size-4" />
-        </button>
+      <div className="flex h-9 shrink-0 items-center border-b border-[#d0d7de] px-2">
+        <p className="text-[11px] font-semibold tracking-wide text-[#5f6368] uppercase">Layers</p>
       </div>
       <div className="min-h-0 flex-1 overflow-auto py-1">
         {sections.length ? (
@@ -4165,21 +4455,17 @@ function SymbolRail({
   tool,
   armed,
   libraryOpen,
-  layersOpen,
   onSelect,
   onHand,
   onSymbols,
-  onLayers,
   onBasic,
 }: {
   tool: Tool;
   armed: LibraryItem | null;
   libraryOpen: boolean;
-  layersOpen: boolean;
   onSelect: () => void;
   onHand: () => void;
   onSymbols: () => void;
-  onLayers: () => void;
   onBasic: (tool: "text" | "rectangle" | "ellipse" | "line") => void;
 }) {
   const hint =
@@ -4188,16 +4474,16 @@ function SymbolRail({
       : tool === "add"
       ? "Click the sheet once to place it. Select returns after that."
       : tool === "text"
-        ? "Click to place text. The tool stays on, including over a symbol."
+        ? "Click to place text, even on a symbol. Select returns after that."
         : tool === "line"
-          ? "Drag a straight line. A click places a short horizontal one."
+          ? "Drag a straight line, or click for a short one. Select returns after that."
           : tool === "rectangle" || tool === "ellipse"
             ? "Click the sheet once to place the shape. Select returns after that."
             : armed?.link
-            ? `Select stays on. The next line is ${armed.name}.`
-            : "Drag a symbol, or right-click it to draw a line.";
+            ? `Click a side, then another symbol. The line is ${armed.name}.`
+            : "Drag to move a symbol. Click a side to draw a line.";
   return (
-    <aside className="flex w-[4.75rem] shrink-0 flex-col items-center border-r border-[#d0d7de] bg-white py-2">
+    <aside className="flex w-16 shrink-0 flex-col items-center border-r border-[#d0d7de] bg-white pt-2 pb-14">
       <RailButton label="Hand" shortcut="H" active={tool === "hand"} onClick={onHand}>
         <Hand />
       </RailButton>
@@ -4206,9 +4492,6 @@ function SymbolRail({
       </RailButton>
       <RailButton label="Symbols" active={libraryOpen} onClick={onSymbols}>
         <Shapes />
-      </RailButton>
-      <RailButton label="Layers" active={layersOpen} onClick={onLayers}>
-        <Layers />
       </RailButton>
       <RailButton label="Text" shortcut="T" active={tool === "text"} onClick={() => onBasic("text")}>
         <Type />
@@ -4269,6 +4552,7 @@ function artLibraryItem(art: SymbolArt): LibraryItem {
 }
 
 function libraryTile(drawing: LibraryDrawing): LibraryItem {
+  if (drawing.shape === "it") return { id: drawing.key, name: drawing.name, fr: "Système d'information", family: "Information", symbol: "it", stamp: "it" };
   const art = ART_BY_ID[drawing.artId];
   if (!art) return { id: drawing.key, name: drawing.name, fr: drawing.folder, family: "Process", symbol: "rectangle", artwork: drawing.artId };
   return { ...artLibraryItem(art), id: drawing.key, name: drawing.name };
@@ -4429,6 +4713,7 @@ function SwappedSymbol({
   pose,
   color,
   selected,
+  zoom,
 }: {
   artwork: string;
   width: number;
@@ -4437,6 +4722,7 @@ function SwappedSymbol({
   pose?: { flip?: boolean; turn?: QuarterTurn };
   color?: string;
   selected: boolean;
+  zoom: number;
 }) {
   const pattern = linePattern(artwork);
   const art = ART_BY_ID[artwork];
@@ -4449,7 +4735,7 @@ function SwappedSymbol({
           {pattern ? (
             <ProductionLineArt width={Math.min(28, fit.width)} height={fit.height} pattern={pattern} frame={selected} ink={color} />
           ) : art ? (
-            <VectorArt art={art} width={fit.width} height={fit.height} selected={selected} ink={color} />
+            <VectorArt art={art} width={fit.width} height={fit.height} selected={selected} ink={color} zoom={zoom} />
           ) : null}
         </Posed>
       </div>
@@ -5619,6 +5905,36 @@ function ShapeStyleBar({
   );
 }
 
+function AccountBar({ wide, open, onToggle }: { wide: boolean; open: boolean; onToggle: () => void }) {
+  return (
+    <div className="absolute right-0 bottom-0 left-0 z-30 border-t border-r border-[#d0d7de] bg-white" onPointerDown={(event) => event.stopPropagation()}>
+      {open ? (
+        <div className="absolute bottom-full left-2 z-40 mb-2 w-60 rounded-lg border border-[#d0d7de] bg-white p-3 shadow-lg">
+          <p className="text-[11px] font-semibold tracking-wide text-[#5f6368] uppercase">Account</p>
+          <div className="mt-2 flex items-center gap-2">
+            <span className="flex size-8 shrink-0 items-center justify-center rounded-full bg-[#e8eaed] text-[#5f6368]">
+              <User className="size-4" />
+            </span>
+            <span className="min-w-0">
+              <span className="block truncate text-sm">Not signed in</span>
+              <span className="block truncate text-[12px] text-[#5f6368]">This computer</span>
+            </span>
+          </div>
+        </div>
+      ) : null}
+      <div className={wide ? "flex h-11 items-center gap-2 px-2" : "flex h-11 items-center justify-center gap-1 px-1"}>
+        <span className="flex size-7 shrink-0 items-center justify-center rounded-full bg-[#e8eaed] text-[#5f6368]" title="Not signed in">
+          <User className="size-4" />
+        </span>
+        {wide ? <span className="min-w-0 flex-1 truncate text-[13px]">Not signed in</span> : null}
+        <button type="button" aria-label="Settings" aria-expanded={open} title="Settings" className="flex size-7 shrink-0 items-center justify-center rounded-md text-[#5f6368] hover:bg-[#e8eaed]" onClick={onToggle}>
+          <Settings className="size-4" />
+        </button>
+      </div>
+    </div>
+  );
+}
+
 function RailButton({ label, title, shortcut, active, onClick, children }: { label: string; title?: string; shortcut?: string; active: boolean; onClick: () => void; children: ReactNode }) {
   const name = title ?? label;
   return (
@@ -5844,13 +6160,13 @@ function TitleBlock({ project }: { project: ProjectInfo }) {
 
 function Field({ label, value, onChange, width = "w-28" }: { label: string; value: string; onChange: (value: string) => void; width?: string }) {
   return (
-    <label className={cn("grid gap-0.5 text-[10px] font-medium tracking-wide text-[#5f6368] uppercase", width)}>
-      {label}
+    <label className={cn("grid h-8 shrink-0 content-center rounded-lg border border-[#d0d7de] bg-white px-1.5 focus-within:border-[#1b4f9c] focus-within:ring-3 focus-within:ring-[#1b4f9c]/30", width)}>
+      <span className="truncate text-[9px] leading-[10px] font-medium tracking-wide text-[#5f6368] uppercase">{label}</span>
       <input
         aria-label={label}
         value={value}
         onChange={(event) => onChange(event.target.value)}
-        className="h-7 w-full rounded-md border border-[#d0d7de] bg-white px-1.5 text-sm font-normal tracking-normal text-[#202124] normal-case"
+        className="h-[13px] w-full min-w-0 bg-transparent text-[13px] leading-[13px] text-[#202124] outline-none"
       />
     </label>
   );

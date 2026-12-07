@@ -1,0 +1,14 @@
+---
+description: The Windows server package is the version people use
+alwaysApply: true
+---
+
+# Windows server is the product
+
+The version people use is the Windows package: an HTML homepage and a small Node server that stores one shared library. Build it with `npm run pack:windows`. The folder is `release/MIFA-windows`. Copy that folder to the server and start it with `start.bat`.
+
+This repository stays the only source. `npm run build` publishes the public site, where each browser keeps its own library. A change to the sheet belongs here and must still work in the Windows package. Do not open a second repository for the server build.
+
+When a change affects opening, saving, or sharing a sheet, check the Windows package, not only the public site.
+
+Next on that server: a user list with view, edit, and admin rights per folder, and a short `?mifa=` link that opens a sheet already in the library.
