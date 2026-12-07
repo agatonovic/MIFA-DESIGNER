@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { connectSymbols, linkNodes, omitSymbols, placeSymbol } from "./canvas";
+import { groupPieces, pieceGroup, pruneGroups, ungroupPieces } from "./document";
 import { addLineCorner, arrange, arrivalFans, arrowOnScreen, arrowSeat, arrowTowardScreen, cornerArrowHeads, bendFromCorner, bendFromMove, bindFlowLine, bindFlowSymbol, bindTarget, blankFlow, buildSheet, canonicalizeSequencers, centerPortsOnMove, dragLineCorner, edgeRoute, routeBetweenSides, routeToward, pinOpenRoutes, emptyDocument, exampleDocument, fieldForConnection, fieldForNode, boxForPercent, clampFont, flowStory, lockToCenter, movePlaced, nestHosts, nextQuarter, paintLayers, orderedIds, containerOf, lineMarkBox, marqueeHits, setLayerLock, symbolPercent, parseMifaDocument, replacedMark, alignBoxes, nudgeLine, pathForFlows, previewPath, mergeMiddleRuns, pathSkipping, previewVisible, quarterBox, removeLineCorner, placeTextFrame, rangeBold, resizeBox, resizeMembers, resizeSheet, runsText, scaleTextRange, styleTextRange, textFrameSize, textRuns, scaledBox, pasteOrigin, pasteShift, straightMove, unionBox, scaledSymbol, seatLineIcon, slideLineEnd, straightenConnection, strokeAround, unlockNodes, type SheetNode } from "./document";
 import { documentToWorkbook, workbookToDocument } from "./excel";
 import { ART_BY_ID, SYMBOL_ART, artBounds, artBox, forkliftWheel, iconArtBox, transportArtwork } from "./symbol-art";
@@ -1609,5 +1610,20 @@ describe("symbol types", () => {
     expect(parseMifaDocument({ ...saved, icons: { "a>b:material::Truck": { x: 4, y: 8, width: 40, height: 24, artwork: "missing" } } })?.icons?.["a>b:material::Truck"]?.artwork).toBeUndefined();
     expect(iconDrawing("materials-truck-transfer", "materials-truck-sb-full")).toBe("materials-truck-sb-full");
     expect(iconDrawing("materials-forklift-transfer", "materials-truck-sb-full")).toBe("materials-forklift-transfer");
+  });
+
+  it("groups symbols so they stay together until they are ungrouped", () => {
+    const doc = emptyDocument();
+    const grouped = groupPieces(doc, ["mark-a", "mark-b"]);
+    expect(pieceGroup(grouped, "mark-a")?.members).toEqual(["mark-a", "mark-b"]);
+    expect(pieceGroup(grouped, "mark-b")?.id).toBe(pieceGroup(grouped, "mark-a")?.id);
+    expect(groupPieces(grouped, ["mark-a", "mark-b"])).toBe(grouped);
+    const wider = groupPieces(grouped, ["mark-b", "mark-c"]);
+    expect(wider.groups).toHaveLength(1);
+    expect(pieceGroup(wider, "mark-a")?.members).toEqual(["mark-a", "mark-b", "mark-c"]);
+    expect(ungroupPieces(wider, "mark-c").groups).toBeUndefined();
+    expect(pruneGroups(grouped.groups, new Set(["mark-a"]))).toBeUndefined();
+    expect(omitSymbols(grouped, ["mark-a"]).groups).toBeUndefined();
+    expect(parseMifaDocument(JSON.parse(JSON.stringify(grouped)))?.groups?.[0].members).toEqual(["mark-a", "mark-b"]);
   });
 });

@@ -1,4 +1,4 @@
-import { blankFlow, buildSheet, createId, snap, type Flow, type FlowKind, type MifaDocument, type SymbolId } from "./document";
+import { blankFlow, buildSheet, createId, pruneGroups, snap, type Flow, type FlowKind, type MifaDocument, type SymbolId } from "./document";
 
 export const STAMPS = [
   { id: "supplier", label: "Supplier", symbol: "supplier" },
@@ -97,7 +97,8 @@ export function omitSymbols(doc: MifaDocument, ids: string[]): MifaDocument {
   const stack = doc.stack
     ? { back: doc.stack.back.filter((id) => !gone.has(id)), front: doc.stack.front.filter((id) => !gone.has(id)) }
     : undefined;
-  return { ...doc, flows, positions, glyphs, ...(sizes ? { sizes } : {}), ...(poses ? { poses } : {}), ...(locks && Object.keys(locks).length ? { locks } : { locks: undefined }), ...(marks ? { marks } : {}), ...(links ? { links } : {}), ...(stack ? { stack } : {}) };
+  const groups = pruneGroups(doc.groups, gone);
+  return { ...doc, flows, positions, glyphs, ...(sizes ? { sizes } : {}), ...(poses ? { poses } : {}), ...(locks && Object.keys(locks).length ? { locks } : { locks: undefined }), ...(marks ? { marks } : {}), ...(links ? { links } : {}), ...(stack ? { stack } : {}), ...(doc.groups ? { groups } : {}) };
 }
 
 export function stripNode(flow: Flow, id: string): Flow {

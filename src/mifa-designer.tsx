@@ -60,6 +60,9 @@ import {
   flowStory,
   previewVisible,
   marqueeHits,
+  groupPieces,
+  ungroupPieces,
+  pieceGroup,
   containerOf,
   orderedIds,
   setLayerLock,
@@ -717,10 +720,10 @@ export function MifaDesigner() {
     });
   }
 
-  const clipboard = useRef<{ items: Mark[]; pasteCount: number } | null>(null);
+  const clipboard = useRef<{ items: Mark[]; pasteCount: number; grouped?: boolean } | null>(null);
   const pointerRef = useRef<{ x: number; y: number; over: boolean } | null>(null);
   const lineDraftRef = useRef<{ from: { x: number; y: number } } | null>(null);
-  const actions = useRef({ undo, redo, removeSelection: () => {}, dismiss: () => {}, chooseTool: (_next: Tool) => {}, copy: (): boolean => false, paste: (_at?: { x: number; y: number } | "place"): boolean => false, nudge: (_dx: number, _dy: number): boolean => false, finishNudge: () => {} });
+  const actions = useRef({ undo, redo, removeSelection: () => {}, dismiss: () => {}, chooseTool: (_next: Tool) => {}, groupSelection: () => {}, ungroupSelection: () => {}, copy: (): boolean => false, paste: (_at?: { x: number; y: number } | "place"): boolean => false, nudge: (_dx: number, _dy: number): boolean => false, finishNudge: () => {} });
   actions.current.undo = undo;
   actions.current.redo = redo;
   actions.current.removeSelection = () => {
@@ -785,11 +788,35 @@ export function MifaDesigner() {
       setLayersOpen(false);
     } else setLibraryOpen(false);
   };
+  actions.current.groupSelection = () => {
+    if (mode !== "design") return;
+    const ids = group.length ? group : selectedNodeId ? [selectedNodeId] : [];
+    const next = groupPieces(doc, ids);
+    if (next === doc) return;
+    commit(() => next);
+    setGroup(next.groups?.at(-1)?.members ?? ids);
+    setSelectedNodeId(null);
+    setSelectedEdgeId(null);
+    setMenu(null);
+  };
+  actions.current.ungroupSelection = () => {
+    if (mode !== "design") return;
+    const ids = group.length ? group : selectedNodeId ? [selectedNodeId] : [];
+    const id = ids.find((item) => pieceGroup(doc, item));
+    if (!id) return;
+    const members = pieceGroup(doc, id)?.members ?? [];
+    commit((current) => ungroupPieces(current, id));
+    setGroup(members);
+    setSelectedNodeId(members.length === 1 ? members[0] : null);
+    setMenu(null);
+  };
   actions.current.copy = () => {
     const ids = orderedIds(group.length ? group : selectedNodeId ? [selectedNodeId] : [], [...layers.back, ...layers.front, ...lineIcons.map((icon) => icon.id)]);
     const items = ids.map((id) => snapshotSymbol(doc, sheet.nodes, lineIcons, id)).filter((item): item is Mark => item !== null);
     if (!items.length) return false;
-    clipboard.current = { items, pasteCount: 0 };
+    const stored = pieceGroup(doc, ids[0]);
+    const grouped = Boolean(stored && stored.members.length === ids.length && stored.members.every((id) => ids.includes(id)));
+    clipboard.current = { items, pasteCount: 0, grouped };
     setCanPaste(true);
     return true;
   };
@@ -812,7 +839,11 @@ export function MifaDesigner() {
     const fitted = fitOnSheet(origin.x, origin.y, bounds.width, bounds.height, page);
     const { dx, dy } = pasteShift(bounds, fitted, inPlace);
     const copies = clip.items.map((item) => ({ ...item, id: createId("mark"), x: item.x + dx, y: item.y + dy }));
-    commit((current) => ({ ...current, marks: [...(current.marks ?? []), ...copies] }));
+    commit((current) => {
+      const marks = [...(current.marks ?? []), ...copies];
+      if (!clip.grouped || copies.length < 2) return { ...current, marks };
+      return { ...current, marks, groups: [...(current.groups ?? []), { id: createId("group"), members: copies.map((item) => item.id) }] };
+    });
     setSelectedNodeId(copies.length === 1 ? copies[0].id : null);
     setGroup(copies.map((item) => item.id));
     setSelectedEdgeId(null);
@@ -940,6 +971,11 @@ export function MifaDesigner() {
           event.preventDefault();
           actions.current.chooseTool(next);
         }
+      }
+      if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === "g") {
+        event.preventDefault();
+        if (event.shiftKey) actions.current.ungroupSelection();
+        else actions.current.groupSelection();
       }
       if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === "z") {
         event.preventDefault();
@@ -1500,11 +1536,15 @@ export function MifaDesigner() {
     event.preventDefault();
     event.stopPropagation();
     if (id) {
-      setSelectedNodeId(id);
-      setGroup(group.includes(id) && group.length > 1 ? group : [id]);
+      const members = pieceGroup(doc, id)?.members;
+      const bundled = members && members.length > 1 ? members : null;
+      const inside = Boolean(bundled && group.length === 1 && group[0] === id);
+      const next = group.includes(id) && group.length > 1 ? group : !inside && bundled ? bundled : [id];
+      setGroup(next);
+      setSelectedNodeId(next.length === 1 ? next[0] : null);
       setSelectedEdgeId(null);
       const node = sheet.nodes.find((item) => item.id === id);
-      setSelectedFlowId(node?.flowIds[0] ?? null);
+      setSelectedFlowId(next.length === 1 ? (node?.flowIds[0] ?? null) : null);
     }
     setMenu({ x: Math.min(event.clientX, window.innerWidth - 220), y: Math.min(event.clientY, window.innerHeight - 280), at: sheetPoint(event), id, edgeId: null, corner: null });
   }
@@ -1834,6 +1874,19 @@ export function MifaDesigner() {
       return;
     }
     const point = sheetPoint(event);
+    const bundled = bundledSelection(node.id, event.detail);
+    if (bundled) {
+      setGroup(bundled);
+      setSelectedNodeId(bundled.length === 1 ? bundled[0] : null);
+      setSelectedEdgeId(null);
+      setSelectedFlowId(bundled.length === 1 ? (node.flowIds[0] ?? null) : null);
+      setLinkFrom(null);
+      setEditingTextId(null);
+      if (doc.fixed?.[node.id] || doc.locks?.[node.id]) return;
+      beginMove(node.id, point, { x: node.x, y: node.y, width: node.width, height: node.height }, { x: event.clientX, y: event.clientY }, bundled);
+      event.currentTarget.setPointerCapture(event.pointerId);
+      return;
+    }
     if (doc.fixed?.[node.id]) {
       beginMarquee(point, false, node.id);
       return;
@@ -1853,8 +1906,23 @@ export function MifaDesigner() {
     setEditingTextId(null);
   }
 
-  function beginMove(id: string, point: { x: number; y: number }, box: { x: number; y: number; width: number; height: number }, pointer: { x: number; y: number }) {
-    const ids = group.includes(id) && group.length > 1 ? group : [id];
+  function groupOffer(id: string) {
+    const picked = group.includes(id) && group.length > 1 ? group : [id];
+    const stored = pieceGroup(doc, id);
+    const exact = Boolean(stored && picked.length === stored.members.length && stored.members.every((member) => picked.includes(member)));
+    return { canGroup: picked.length > 1 && !exact, canUngroup: Boolean(stored) };
+  }
+
+  function bundledSelection(id: string, detail: number) {
+    const members = pieceGroup(doc, id)?.members;
+    const bundled = members && members.length > 1 ? members : null;
+    if (detail >= 2) return bundled ? [id] : null;
+    if (bundled && !(group.length === 1 && group[0] === id)) return bundled;
+    return null;
+  }
+
+  function beginMove(id: string, point: { x: number; y: number }, box: { x: number; y: number; width: number; height: number }, pointer: { x: number; y: number }, memberIds?: string[]) {
+    const ids = memberIds ?? (group.includes(id) && group.length > 1 ? group : [id]);
     if (ids.length === 1) {
       setSelectedNodeId(id);
       setGroup([id]);
@@ -2224,6 +2292,18 @@ export function MifaDesigner() {
           const width = mark.width ?? SYMBOL_SIZE[mark.symbol].width;
           const height = mark.height ?? SYMBOL_SIZE[mark.symbol].height;
           const point = sheetPoint(event);
+          const bundled = bundledSelection(mark.id, event.detail);
+          if (bundled) {
+            setGroup(bundled);
+            setSelectedNodeId(bundled.length === 1 ? bundled[0] : null);
+            setSelectedEdgeId(null);
+            setLinkFrom(null);
+            setEditingTextId(event.detail >= 2 && mark.shape === "text" ? mark.id : null);
+            if (doc.fixed?.[mark.id]) return;
+            beginMove(mark.id, point, { x: mark.x, y: mark.y, width, height }, { x: event.clientX, y: event.clientY }, bundled);
+            event.currentTarget.setPointerCapture(event.pointerId);
+            return;
+          }
           if (doc.fixed?.[mark.id]) {
             beginMarquee(point, false, mark.id);
             return;
@@ -3633,6 +3713,8 @@ export function MifaDesigner() {
             />
           ) : null}
           {!menu.edgeId && menu.id && group.includes(menu.id) && group.length > 1 ? <AlignMenu onAlign={alignPicked} /> : null}
+          {!menu.edgeId && menu.id && groupOffer(menu.id).canGroup ? <MenuItem label="Group" shortcut={commandKey("G")} onClick={() => actions.current.groupSelection()} /> : null}
+          {!menu.edgeId && menu.id && groupOffer(menu.id).canUngroup ? <MenuItem label="Ungroup" shortcut={commandKey("⇧G")} onClick={() => actions.current.ungroupSelection()} /> : null}
           {!menu.edgeId && menu.id ? <MenuItem label="Copy" onClick={() => actions.current.copy()} /> : null}
           {!menu.edgeId && menu.id ? (
             <MenuItem

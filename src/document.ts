@@ -214,7 +214,44 @@ export type MifaDocument = {
   fixed?: Record<string, true>;
   /** Page origin and size. The origin moves when the sheet grows to the left or upward. */
   canvas?: SheetBox;
+  /** Symbols that move and select as one. A double-click reaches one member. */
+  groups?: PieceGroup[];
 };
+
+export type PieceGroup = { id: string; members: string[] };
+
+export function pieceGroup(doc: MifaDocument, id: string): PieceGroup | undefined {
+  return doc.groups?.find((group) => group.members.includes(id));
+}
+
+/** Join the picked symbols. A symbol already in a group brings the rest of that group with it. */
+export function groupPieces(doc: MifaDocument, ids: string[]): MifaDocument {
+  const picked = [...new Set(ids.filter(Boolean))];
+  if (picked.length < 2) return doc;
+  const members = [...new Set(picked.flatMap((id) => pieceGroup(doc, id)?.members ?? [id]))];
+  if (members.length < 2) return doc;
+  const already = doc.groups?.some((group) => group.members.length === members.length && members.every((id) => group.members.includes(id)));
+  if (already) return doc;
+  const covered = new Set(members);
+  const rest = (doc.groups ?? []).filter((group) => !group.members.some((id) => covered.has(id)));
+  return { ...doc, groups: [...rest, { id: createId("group"), members }] };
+}
+
+/** Take the group containing this symbol apart. The symbols stay where they are. */
+export function ungroupPieces(doc: MifaDocument, id: string): MifaDocument {
+  const hit = pieceGroup(doc, id);
+  if (!hit) return doc;
+  const groups = (doc.groups ?? []).filter((group) => group.id !== hit.id);
+  return { ...doc, ...(groups.length ? { groups } : { groups: undefined }) };
+}
+
+export function pruneGroups(groups: PieceGroup[] | undefined, gone: Set<string>): PieceGroup[] | undefined {
+  if (!groups) return undefined;
+  const next = groups
+    .map((group) => ({ ...group, members: group.members.filter((id) => !gone.has(id)) }))
+    .filter((group) => group.members.length > 1);
+  return next.length ? next : undefined;
+}
 
 export type Side = "n" | "e" | "s" | "w";
 
@@ -3047,8 +3084,15 @@ export function canonicalizeSequencers(doc: MifaDocument): MifaDocument {
   const stack = doc.stack
     ? { back: doc.stack.back.map(rewrite), front: doc.stack.front.map(rewrite) }
     : undefined;
+  const groups = doc.groups
+    ?.map((group) => {
+      const members = [...new Set(group.members.map(rewrite))];
+      return members.every((id, index) => id === group.members[index]) ? group : { ...group, members };
+    })
+    .filter((group) => group.members.length > 1);
   const linksChanged = Boolean(doc.links && links?.some((link, index) => link !== doc.links?.[index]));
   const stackChanged = Boolean(doc.stack && stack && (stack.back.some((id, index) => id !== doc.stack?.back[index]) || stack.front.some((id, index) => id !== doc.stack?.front[index])));
+  const groupsChanged = Boolean(doc.groups && groups && (groups.length !== doc.groups.length || groups.some((group, index) => group !== doc.groups?.[index])));
   if (
     positions === doc.positions &&
     glyphs === doc.glyphs &&
@@ -3061,7 +3105,8 @@ export function canonicalizeSequencers(doc: MifaDocument): MifaDocument {
     locks === doc.locks &&
     fixed === doc.fixed &&
     !linksChanged &&
-    !stackChanged
+    !stackChanged &&
+    !groupsChanged
   ) {
     return doc;
   }
@@ -3079,6 +3124,7 @@ export function canonicalizeSequencers(doc: MifaDocument): MifaDocument {
     ...(fixed ? { fixed } : {}),
     ...(links ? { links } : {}),
     ...(stack ? { stack } : {}),
+    ...(groups?.length ? { groups } : { groups: undefined }),
     ...(doc.canvas ? { canvas: doc.canvas } : {}),
   };
 }
@@ -3153,7 +3199,22 @@ export function parseMifaDocument(value: unknown): MifaDocument | null {
     locks: readLocks(doc.locks),
     fixed: readLocks(doc.fixed),
     ...(readCanvas(doc.canvas) ? { canvas: readCanvas(doc.canvas) } : {}),
+    ...(readGroups(doc.groups) ? { groups: readGroups(doc.groups) } : {}),
   });
+}
+
+function readGroups(value: unknown): PieceGroup[] | undefined {
+  if (!Array.isArray(value)) return undefined;
+  const groups: PieceGroup[] = [];
+  for (const item of value) {
+    if (!item || typeof item !== "object") continue;
+    const record = item as { id?: unknown; members?: unknown };
+    const id = typeof record.id === "string" ? record.id : "";
+    const members = Array.isArray(record.members) ? [...new Set(record.members.filter((member): member is string => typeof member === "string" && member.length > 0))] : [];
+    if (!id || members.length < 2) continue;
+    groups.push({ id, members });
+  }
+  return groups.length ? groups : undefined;
 }
 
 function readCanvas(value: unknown): SheetBox | undefined {
