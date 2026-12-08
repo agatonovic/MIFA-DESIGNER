@@ -326,6 +326,50 @@ export const MIN_SHEET_HEIGHT = 480;
 
 export type SheetBox = { x: number; y: number; width: number; height: number };
 
+function drawingBounds(doc: MifaDocument) {
+  const sheet = buildSheet(doc);
+  const boxes = [
+    ...sheet.nodes,
+    ...(doc.marks ?? []).map((mark) => ({ x: mark.x, y: mark.y, width: mark.width ?? 96, height: mark.height ?? 28 })),
+  ];
+  let minX = Infinity;
+  let minY = Infinity;
+  let maxX = -Infinity;
+  let maxY = -Infinity;
+  for (const box of boxes) {
+    minX = Math.min(minX, box.x);
+    minY = Math.min(minY, box.y);
+    maxX = Math.max(maxX, box.x + box.width);
+    maxY = Math.max(maxY, box.y + box.height);
+  }
+  return boxes.length ? { minX, minY, maxX, maxY } : null;
+}
+
+/** Size a new page around the generated symbols. */
+export function frameSheet(doc: MifaDocument, pad = 80): MifaDocument {
+  const bounds = drawingBounds(doc);
+  if (!bounds) return doc;
+  const x = Math.floor(bounds.minX - pad);
+  const y = Math.floor(bounds.minY - pad);
+  const width = Math.max(MIN_SHEET_WIDTH, Math.ceil(bounds.maxX + pad) - x);
+  const height = Math.max(MIN_SHEET_HEIGHT, Math.ceil(bounds.maxY + pad) - y);
+  return { ...doc, canvas: { x, y, width, height } };
+}
+
+/** Grow the page until every generated symbol sits on it. A page that already covers them stays as it is. */
+export function fitSheetPage(doc: MifaDocument, pad = 96): MifaDocument {
+  const bounds = drawingBounds(doc);
+  if (!bounds) return doc;
+  const page = sheetBox(doc);
+  const needsRoom = bounds.minX < page.x + 8 || bounds.minY < page.y + 8 || bounds.maxX > page.x + page.width - 8 || bounds.maxY > page.y + page.height - 8;
+  if (!needsRoom) return doc;
+  const x = Math.min(page.x, Math.floor(bounds.minX - pad));
+  const y = Math.min(page.y, Math.floor(bounds.minY - pad));
+  const width = Math.max(page.x + page.width, Math.ceil(bounds.maxX + pad)) - x;
+  const height = Math.max(page.y + page.height, Math.ceil(bounds.maxY + pad)) - y;
+  return { ...doc, canvas: { x, y, width, height } };
+}
+
 /** The page the drawing sits on. Missing means the original sheet. */
 export function sheetBox(doc?: { canvas?: Partial<SheetBox> } | null): SheetBox {
   const canvas = doc?.canvas;
@@ -1351,7 +1395,10 @@ export function buildSheet(doc: MifaDocument): Sheet {
   for (let index = 0; index < rowCount; index += 1) {
     rowTop[index] = rowCursor;
     const between = Math.max(rowHeight[index] > 0 ? ROW_GUTTER : 0, gapAfter(index));
-    rowCursor += rowHeight[index] + between;
+    const hall = text(doc.flows[index]?.building ?? "");
+    const nextHall = text(doc.flows[index + 1]?.building ?? "");
+    const hallGap = hall && nextHall && hall !== nextHall ? 80 : 0;
+    rowCursor += rowHeight[index] + between + hallGap;
   }
   const clearY = (x: number, y: number, width: number, height: number) => {
     let next = y;
@@ -1429,28 +1476,42 @@ export function buildSheet(doc: MifaDocument): Sheet {
   });
 
   const lineAnchor = lineNodes[0] ? placed.get(lineNodes[0].id) : undefined;
-  let returnX = (lineAnchor?.x ?? contentRight + 88) - 32;
   const returns = [...nodes.values()]
     .filter((node) => node.kind === "empties" || node.kind === "emptiesDock")
     .sort((a, b) => {
-      if (a.kind !== b.kind) return a.kind === "empties" ? -1 : 1;
       const lane = Math.min(...a.lanes) - Math.min(...b.lanes);
       if (lane !== 0) return lane;
       return a.label.localeCompare(b.label);
     });
-  for (const node of returns) {
-    const size = boxSize(doc, node.id, KIND_SYMBOL[node.kind]);
-    returnX -= size.width;
-    const pos = savedPlace(doc, node.id);
-    const row = Math.min(...[...node.flowIds].map((id) => flowIndex.get(id) ?? 0));
-    placed.set(node.id, {
-      x: pos?.x ?? returnX,
-      y: pos?.y ?? contentBottom + 64 + row * 112,
-      width: size.width,
-      height: size.height,
-    });
-    returnX -= 48;
-  }
+  const stores = returns.filter((node) => node.kind === "empties");
+  const docks = returns.filter((node) => node.kind === "emptiesDock");
+  const RETURN_GAP = 40;
+  const spanOf = (list: DraftNode[]) =>
+    list.reduce((sum, node, index) => sum + boxSize(doc, node.id, KIND_SYMBOL[node.kind]).width + (index ? RETURN_GAP : 0), 0);
+  const returnRight = (lineAnchor?.x ?? contentRight + 88) - 32;
+  const storeSpan = spanOf(stores);
+  const dockSpan = spanOf(docks);
+  const seam = stores.length && docks.length ? RETURN_GAP : 0;
+  const sameRow = returnRight - storeSpan - seam - dockSpan >= 56;
+  const storeHeight = stores.reduce((height, node) => Math.max(height, boxSize(doc, node.id, KIND_SYMBOL[node.kind]).height), 0);
+  const packReturn = (list: DraftNode[], rightEdge: number, y: number) => {
+    let cursor = rightEdge;
+    for (const node of list) {
+      const size = boxSize(doc, node.id, KIND_SYMBOL[node.kind]);
+      const pos = savedPlace(doc, node.id);
+      cursor -= size.width;
+      placed.set(node.id, {
+        x: pos?.x ?? cursor,
+        y: pos?.y ?? y,
+        width: size.width,
+        height: size.height,
+      });
+      cursor -= RETURN_GAP;
+    }
+  };
+  const returnY = contentBottom + 72;
+  packReturn(stores, returnRight, returnY);
+  packReturn(docks, sameRow ? returnRight - storeSpan - seam : returnRight, sameRow ? returnY : returnY + storeHeight + 36);
 
   const sheetNodes: SheetNode[] = [...nodes.values()].map((node) => {
     const box = placed.get(node.id)!;

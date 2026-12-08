@@ -547,6 +547,98 @@ describe("MIFA sheet built from the flow register", () => {
     expect(restored.flows[1].trigger).toBe("Call box");
   });
 
+  it("lays out a flow register when the workbook only sketches a few symbols", () => {
+    const sketched = {
+      ...exampleDocument(),
+      positions: { "it:WMS": { x: 240, y: 32 } },
+      bends: { "it:WMS>warehouse:1:information": { x: 12, y: 18, shaped: true as const, corners: [{ x: 400, y: 20 }] } },
+      icons: { "supplier:Supplier>dock:1:material::Truck": { x: 1, y: 1, width: 40, height: 20 } },
+    };
+    const imported = workbookToDocument(documentToWorkbook(sketched));
+    expect(imported.positions["it:WMS"]).toBeUndefined();
+    expect(imported.bends?.["it:WMS>warehouse:1:information"]).toBeUndefined();
+    expect(imported.icons?.["supplier:Supplier>dock:1:material::Truck"]).toBeUndefined();
+    const laid = buildSheet(imported);
+    const page = imported.canvas ?? { x: 0, y: 0, width: 2800, height: 1800 };
+    for (const node of laid.nodes) {
+      expect(node.x).toBeGreaterThanOrEqual(page.x);
+      expect(node.y).toBeGreaterThanOrEqual(page.y);
+      expect(node.x + node.width).toBeLessThanOrEqual(page.x + page.width + 0.5);
+      expect(node.y + node.height).toBeLessThanOrEqual(page.y + page.height + 0.5);
+    }
+    const hit = laid.nodes.some((node, index) =>
+      laid.nodes.some(
+        (other, otherIndex) =>
+          otherIndex > index &&
+          node.x < other.x + other.width &&
+          node.x + node.width > other.x &&
+          node.y < other.y + other.height &&
+          node.y + node.height > other.y,
+      ),
+    );
+    expect(hit).toBe(false);
+  });
+
+  it("keeps coordinates when the workbook already places the symbols", () => {
+    const laid = buildSheet(exampleDocument());
+    const positions = Object.fromEntries(laid.nodes.map((node) => [node.id, { x: node.x, y: node.y }]));
+    const imported = workbookToDocument(documentToWorkbook({ ...exampleDocument(), positions }));
+    expect(imported.positions["supplier:Supplier"]).toEqual(positions["supplier:Supplier"]);
+    expect(imported.positions["line:Line"]).toEqual(positions["line:Line"]);
+  });
+
+  it("names each building above the symbols that belong to it", () => {
+    const flows = ["1", "2", "3", "4"].map((number) => {
+      const flow = blankFlow(number);
+      Object.assign(flow, {
+        building: number < "3" ? "E50" : "E100",
+        packaging: "SB",
+        supplier: number < "3" ? "Boxes" : "Containers",
+        dock: number,
+        warehouse: number,
+        productionLine: "Assembly",
+      });
+      return flow;
+    });
+    const imported = workbookToDocument(documentToWorkbook({ ...exampleDocument(), flows, positions: {} }));
+    const names = (imported.marks ?? []).map((mark) => mark.name).sort();
+    expect(names).toEqual(["E100", "E50"]);
+    const sheet = buildSheet(imported);
+    for (const mark of imported.marks ?? []) {
+      const own = sheet.nodes.filter((node) => node.flowIds.every((id) => flows.filter((flow) => flow.building === mark.name).some((flow) => flow.id === id)));
+      const top = Math.min(...own.map((node) => node.y));
+      expect(mark.y).toBeLessThan(top);
+    }
+  });
+
+  it("lines empty returns up under the process", () => {
+    const flows = ["1", "2", "3", "4"].map((number) => {
+      const flow = blankFlow(number);
+      Object.assign(flow, {
+        building: number < "3" ? "E50" : "E100",
+        packaging: "SB",
+        supplier: "Boxes",
+        dock: number,
+        warehouse: number,
+        productionLine: "Assembly",
+        emptiesFromLine: "Tugger",
+        emptiesStore: number,
+        emptiesDock: number,
+      });
+      return flow;
+    });
+    const laid = buildSheet({ ...exampleDocument(), flows, positions: {} });
+    const stores = laid.nodes.filter((node) => node.kind === "empties");
+    const docks = laid.nodes.filter((node) => node.kind === "emptiesDock");
+    const line = laid.nodes.find((node) => node.kind === "line")!;
+    expect(Math.max(...stores.map((node) => node.y)) - Math.min(...stores.map((node) => node.y))).toBeLessThan(8);
+    expect(stores.every((store) => store.x < line.x && store.y >= line.y + line.height)).toBe(true);
+    expect(docks.every((dock) => stores.every((store) => dock.x + dock.width <= store.x || dock.y >= store.y + store.height))).toBe(true);
+    const e50 = laid.nodes.find((node) => node.id === "warehouse:1")!;
+    const e100 = laid.nodes.find((node) => node.id === "warehouse:3")!;
+    expect(e100.y).toBeGreaterThan(e50.y + e50.height + 80);
+  });
+
   it("rejects a document that is not a flow register", () => {
     expect(parseMifaDocument({ nodes: [] })).toBeNull();
   });
@@ -671,6 +763,7 @@ describe("MIFA sheet built from the flow register", () => {
     expect(transportArtwork("Truck mixed empty")?.id).toBe("materials-truck-mixed-empty");
     expect(transportArtwork("FORKLIFT")?.id).toBe("materials-forklift-transfer");
     expect(transportArtwork("Tugger")?.id).toBe("materials-tugger-train-transfer-shelf-carts");
+    expect(transportArtwork("Thugger")?.id).toBe("materials-tugger-train-transfer-shelf-carts");
     expect(transportArtwork("Kanban")).toBeUndefined();
     const saved = { ...emptyDocument(), flows: [blankFlow("1")], icons: { "a>b:material::Truck": { x: 12, y: 20, width: 80, height: 36 } } };
     expect(workbookToDocument(documentToWorkbook(saved)).icons?.["a>b:material::Truck"]).toEqual({ x: 12, y: 20, width: 80, height: 36 });

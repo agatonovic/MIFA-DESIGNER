@@ -5269,7 +5269,7 @@ const TRANSPORT_ART: { test: RegExp; id: string }[] = [
 
 /** Drawing for a transport word typed in the flow register, such as Truck or Forklift. */
 export function transportArtwork(label: string) {
-  const word = label.trim();
+  const word = label.trim().replace(/thugger/gi, "tugger");
   const match = TRANSPORT_ART.find((item) => item.test.test(word));
   return match ? ART_BY_ID[match.id] : undefined;
 }

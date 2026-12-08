@@ -1,5 +1,5 @@
 import * as XLSX from "xlsx";
-import { FLOW_KINDS, SYMBOLS, blankFlow, canonicalizeSequencers, clampFont, clampLeading, clampTracking, emptyProject, type DrawnLink, type Flow, type FlowKind, type LineBend, type MifaDocument, type ProjectInfo, type SheetBox, type Side, type SymbolId, type TextRun } from "./document";
+import { FLOW_KINDS, SYMBOLS, blankFlow, buildSheet, canonicalizeSequencers, clampFont, clampLeading, clampTracking, createId, emptyProject, fitSheetPage, frameSheet, type DrawnLink, type Flow, type FlowKind, type LineBend, type MifaDocument, type ProjectInfo, type SheetBox, type Side, type SymbolId, type TextRun } from "./document";
 import { ART_BY_ID } from "./symbol-art";
 
 function readStoredRuns(value: string): TextRun[] | undefined {
@@ -354,7 +354,36 @@ export function workbookToDocument(book: XLSX.WorkBook): MifaDocument {
     }
   }
   const canvas = typeof canvasRaw.width === "number" && typeof canvasRaw.height === "number" ? { x: canvasRaw.x ?? 0, y: canvasRaw.y ?? 0, width: canvasRaw.width, height: canvasRaw.height } : undefined;
-  return canonicalizeSequencers({ project, flows, positions, glyphs, marks, sizes, bends, strokes, links, stack, icons, poses, ...(Object.keys(locks).length ? { locks } : {}), ...(canvas ? { canvas } : {}) });
+  return settleImportedLayout(canonicalizeSequencers({ project, flows, positions, glyphs, marks, sizes, bends, strokes, links, stack, icons, poses, ...(Object.keys(locks).length ? { locks } : {}), ...(canvas ? { canvas } : {}) }));
+}
+
+/** A handful of saved coordinates is a sketch, not a design. Lay the register out and give the drawing a page that holds it. */
+function settleImportedLayout(doc: MifaDocument): MifaDocument {
+  const nodes = buildSheet({ ...doc, positions: {}, bends: {}, icons: {} }).nodes;
+  const placed = nodes.filter((node) => doc.positions[node.id]).length;
+  const sketch = placed > 0 && placed * 2 < nodes.length;
+  const generated = sketch || placed === 0;
+  const next = sketch ? { ...doc, positions: {}, bends: {}, icons: {} } : doc;
+  const framed = next.canvas ? fitSheetPage(next) : frameSheet(next);
+  return generated ? labelBuildings(framed) : framed;
+}
+
+/** Write each hall name above the symbols that belong only to it. */
+function labelBuildings(doc: MifaDocument): MifaDocument {
+  const halls = [...new Set(doc.flows.map((flow) => flow.building.trim()).filter(Boolean))];
+  if (halls.length < 2 || (doc.marks ?? []).length) return doc;
+  const sheet = buildSheet(doc);
+  const marks = halls.flatMap((hall) => {
+    const ids = new Set(doc.flows.filter((flow) => flow.building.trim() === hall).map((flow) => flow.id));
+    const own = sheet.nodes.filter((node) => node.kind !== "line" && node.kind !== "it" && node.flowIds.length > 0 && node.flowIds.every((id) => ids.has(id)));
+    if (!own.length) return [];
+    const left = Math.min(...own.map((node) => node.x));
+    const top = Math.min(...own.map((node) => node.y));
+    return [{ id: createId("mark"), name: hall, symbol: "rectangle" as const, shape: "text" as const, x: left, y: top - 36, bold: true as const, font: 18 }];
+  });
+  if (!marks.length) return doc;
+  const labeled = { ...doc, marks };
+  return labeled.canvas ? fitSheetPage(labeled) : frameSheet(labeled);
 }
 
 export function documentToWorkbook(doc: MifaDocument) {
