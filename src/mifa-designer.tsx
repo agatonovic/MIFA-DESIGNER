@@ -30,6 +30,11 @@ import {
   unlockNodes,
   arrivalFans,
   edgeRoute,
+  divideTrunks,
+  keepOffSymbols,
+  channelBias,
+  flowInk,
+  packInk,
   routeBetweenSides,
   routeToward,
   fieldForConnection,
@@ -107,7 +112,7 @@ import { downloadWorkbook, FLOW_COLUMNS, FLOW_GROUPS, readWorkbook } from "./exc
 import { openSharedLocation, publishShortLink, readShareFile, shareFileText, shareParams } from "./share";
 import { TEAM, loadTeamLibrary, saveTeamLibrary } from "./team-library";
 import type { LibraryItem } from "./library";
-import { ART_BY_ID, SYMBOL_ART, artBounds, artBox, iconArtBox, transportArtwork, type SymbolArt } from "./symbol-art";
+import { ART_BY_ID, SYMBOL_ART, artBounds, artBox, artFacesRight, iconArtBox, loadedTransport, transportArtwork, type SymbolArt } from "./symbol-art";
 import { familyDrawings, iconDrawing, libraryDrawings, symbolFamily, type LibraryDrawing } from "./symbol-variations";
 import { AlignHorizontalJustifyCenter, AlignHorizontalJustifyEnd, AlignHorizontalJustifyStart, AlignVerticalJustifyCenter, AlignVerticalJustifyEnd, AlignVerticalJustifyStart, ChevronDown, ChevronLeft, ChevronRight, Circle, Download, Eye, EyeOff, FlipVertical2, Hand, Link2, Lock, LockOpen, Minus, MousePointer2, PanelBottom, PanelLeft, Pencil, PenLine, Plus, Redo2, RotateCcw, RotateCw, Save, Settings, Shapes, Share2, Square, Trash2, Type, Undo2, Upload, User, X } from "lucide-react";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type DragEvent as ReactDragEvent, type PointerEvent as ReactPointerEvent, type ReactNode } from "react";
@@ -133,7 +138,7 @@ type View = { zoom: number; pan: { x: number; y: number } };
 const FLOW_STROKE: Record<FlowKind, { stroke: string; dash?: string }> = {
   material: { stroke: "#202124" },
   information: { stroke: "#1b4f9c", dash: "5 4" },
-  empty: { stroke: "#5f6368", dash: "7 4" },
+  empty: { stroke: "#202124" },
 };
 
 const LINE_DASHES = [
@@ -445,10 +450,34 @@ export function MifaDesigner() {
     }),
     sheet,
   );
-  const lineIcons = iconsOnLines(doc, visibleEdges, nodeBox, lanes, fans, sheet, sheet.nodes);
+  const divided = new Map(
+    [...divideTrunks(
+      visibleEdges.flatMap((edge) => {
+        const bend = doc.bends?.[edge.id];
+        if (bend && (bend.shaped || bend.from || bend.to || bend.corners?.length || Math.abs(bend.x) > 0.5 || Math.abs(bend.y) > 0.5)) return [];
+        const from = nodeBox(edge.from);
+        const to = nodeBox(edge.to);
+        if (!from || !to) return [];
+        const avoid = sheet.nodes.filter((node) => node.id !== from.id && node.id !== to.id && node.kind !== "line");
+        return [{ id: edge.id, pack: edge.pack, from, to, points: edgeRoute(from, to, bend, lanes.get(edge.id) ?? 0, sheet, fans.get(edge.id) ?? 0, avoid).points }];
+      }),
+    )].map(([id, points]) => {
+      const edge = visibleEdges.find((item) => item.id === id);
+      const from = edge ? nodeBox(edge.from) : null;
+      const to = edge ? nodeBox(edge.to) : null;
+      if (!from || !to) return [id, points] as const;
+      const avoid = sheet.nodes.filter((node) => node.id !== from.id && node.id !== to.id && node.kind !== "line");
+      return [id, keepOffSymbols(points, avoid, from, to, channelBias(id))] as const;
+    }),
+  );
+  const lineIcons = iconsOnLines(doc, visibleEdges, nodeBox, lanes, fans, sheet, sheet.nodes, divided);
   function shownRoute(edgeId: string, from: SheetNode, to: SheetNode) {
     const avoid = sheet.nodes.filter((node) => node.id !== from.id && node.id !== to.id && node.kind !== "line");
-    return edgeRoute(from, to, doc.bends?.[edgeId], lanes.get(edgeId) ?? 0, sheet, fans.get(edgeId) ?? 0, avoid);
+    const route = edgeRoute(from, to, doc.bends?.[edgeId], lanes.get(edgeId) ?? 0, sheet, fans.get(edgeId) ?? 0, avoid);
+    const points = divided.get(edgeId);
+    if (!points) return route;
+    const mid = points[Math.floor(points.length / 2)] ?? points[0];
+    return { ...route, points, path: points.map((point, index) => `${index === 0 ? "M" : "L"} ${point.x} ${point.y}`).join(" "), corners: points.slice(1, -1), label: mid, handle: mid };
   }
   boxesRef.current = [
     ...sheet.nodes.map((node) => ({ id: node.id, x: node.x, y: node.y, width: node.width, height: node.height })),
@@ -1084,6 +1113,10 @@ export function MifaDesigner() {
           ...(saved?.placed === true ? { placed: true } : {}),
         };
       }
+      for (const icon of lineIcons) {
+        if (!starts[icon.id]) continue;
+        iconStarts[icon.id.slice(5)] = rememberedIcon(icon);
+      }
       burst = { origin: doc, starts, iconStarts, dx: 0, dy: 0, moved: false, timer: 0 };
       nudgeRef.current = burst;
     }
@@ -1648,9 +1681,13 @@ export function MifaDesigner() {
   }
 
   function lookOf(edge: SheetEdge) {
-    const base = FLOW_STROKE[edge.kind];
+    const base = flowInk(edge);
     const over = doc.strokes?.[edge.id];
-    return { stroke: over?.color ?? base.stroke, dash: over ? over.dash : (base.dash ?? ""), arrow: over?.arrow ?? "end" as ArrowEnds };
+    return { stroke: over?.color ?? base.stroke, dash: over ? over.dash : base.dash, arrow: over?.arrow ?? "end" as ArrowEnds };
+  }
+
+  function symbolInk(node: SheetNode) {
+    return doc.poses?.[node.id]?.color ?? packInk(node.kind, doc.flows.filter((flow) => node.flowIds.includes(flow.id)).map((flow) => flow.packaging));
   }
 
   function paintEdge(patch: Partial<{ color: string; dash: string; arrow: ArrowEnds }>) {
@@ -2109,6 +2146,23 @@ export function MifaDesigner() {
     return null;
   }
 
+  function rememberedIcon(icon: { id: string; x: number; y: number; width: number; height: number; flip?: boolean; turn?: QuarterTurn }) {
+    const saved = doc.icons?.[icon.id.slice(5)];
+    const turn = icon.turn ?? saved?.turn;
+    const flip = icon.flip ?? saved?.flip;
+    return {
+      x: icon.x,
+      y: icon.y,
+      width: icon.width,
+      height: icon.height,
+      ...(flip ? { flip: true as const } : {}),
+      ...(turn ? { turn } : {}),
+      ...(saved?.color ? { color: saved.color } : {}),
+      ...(saved?.artwork ? { artwork: saved.artwork } : {}),
+      placed: true as const,
+    };
+  }
+
   function beginMove(id: string, point: { x: number; y: number }, box: { x: number; y: number; width: number; height: number }, pointer: { x: number; y: number }, memberIds?: string[]) {
     const ids = memberIds ?? (group.includes(id) && group.length > 1 ? group : [id]);
     if (ids.length === 1) {
@@ -2149,6 +2203,10 @@ export function MifaDesigner() {
         ...(icon.turn ? { turn: icon.turn } : {}),
         ...(saved?.placed === true ? { placed: true as const } : {}),
       };
+    }
+    for (const icon of lineIcons) {
+      if (!starts[icon.id]) continue;
+      iconStarts[icon.id.slice(5)] = rememberedIcon(icon);
     }
     dragRef.current = { id, offsetX: point.x - box.x, offsetY: point.y - box.y, origin: doc, moved: false, dragging: false, clientX: pointer.x, clientY: pointer.y, sheetX: point.x, sheetY: point.y, width: box.width, height: box.height, starts, iconStarts };
   }
@@ -2403,7 +2461,7 @@ export function MifaDesigner() {
               height={node.height}
               label={node.label}
               pose={doc.poses?.[node.id]}
-              color={doc.poses?.[node.id]?.color}
+              color={symbolInk(node)}
               selected={selectedNodeId === node.id || group.includes(node.id)}
               zoom={view.zoom}
             />
@@ -2414,7 +2472,7 @@ export function MifaDesigner() {
               height={node.height}
               label={node.label}
               pose={doc.poses?.[node.id]}
-              color={doc.poses?.[node.id]?.color}
+              color={symbolInk(node)}
               selected={selectedNodeId === node.id || group.includes(node.id)}
               armed={linkFrom?.id === node.id && selectedNodeId !== node.id}
             />
@@ -6016,7 +6074,16 @@ function iconSeat(saved: { x: number; y: number; width: number; height: number; 
   return { x: seat.x + (seat.width - saved.width) / 2, y: seat.y + (seat.height - saved.height) / 2, width: saved.width, height: saved.height };
 }
 
-function iconsOnLines(doc: MifaDocument, edges: SheetEdge[], nodeBox: (id: string) => SheetNode | null, lanes: Map<string, number>, fans: Map<string, number>, page: SheetBox, blocked: SheetNode[] = []) {
+function iconsOnLines(
+  doc: MifaDocument,
+  edges: SheetEdge[],
+  nodeBox: (id: string) => SheetNode | null,
+  lanes: Map<string, number>,
+  fans: Map<string, number>,
+  page: SheetBox,
+  blocked: SheetNode[] = [],
+  divided: Map<string, { x: number; y: number }[]> = new Map(),
+) {
   const icons: { id: string; edgeId: string; art: SymbolArt; x: number; y: number; width: number; height: number; flip?: boolean; turn?: QuarterTurn; color?: string }[] = [];
   const taken: { x: number; y: number; width: number; height: number }[] = blocked.map((box) => ({ x: box.x, y: box.y, width: box.width, height: box.height }));
   const routes = new Map<string, { x: number; y: number }[]>();
@@ -6025,45 +6092,94 @@ function iconsOnLines(doc: MifaDocument, edges: SheetEdge[], nodeBox: (id: strin
     const to = nodeBox(edge.to);
     if (from && to) {
       const avoid = blocked.filter((node) => node.id !== from.id && node.id !== to.id && node.kind !== "line");
-      routes.set(edge.id, edgeRoute(from, to, doc.bends?.[edge.id], lanes.get(edge.id) ?? 0, page, fans.get(edge.id) ?? 0, avoid).points);
+      routes.set(edge.id, divided.get(edge.id) ?? edgeRoute(from, to, doc.bends?.[edge.id], lanes.get(edge.id) ?? 0, page, fans.get(edge.id) ?? 0, avoid).points);
     }
   }
-  const strokeBox = (points: { x: number; y: number }[]) => {
-    const boxes: { x: number; y: number; width: number; height: number }[] = [];
-    for (let i = 0; i < points.length - 1; i += 1) {
-      const a = points[i];
-      const b = points[i + 1];
-      boxes.push({
-        x: Math.min(a.x, b.x) - 1,
-        y: Math.min(a.y, b.y) - 1,
-        width: Math.max(2, Math.abs(b.x - a.x) + 2),
-        height: Math.max(2, Math.abs(b.y - a.y) + 2),
-      });
-    }
-    return boxes;
+  type Run = {
+    edge: SheetEdge;
+    points: { x: number; y: number }[];
+    art: SymbolArt;
+    key: string;
+    index: number;
+    count: number;
+    posed: boolean;
+    saved: NonNullable<MifaDocument["icons"]>[string] | undefined;
+    leg: { vertical: boolean; perp: number; a: number; b: number; len: number };
   };
+  const runs: Run[] = [];
   for (const edge of edges) {
     const parts = edge.label
       .split(" · ")
       .map((part) => part.trim())
       .filter((part) => transportArtwork(part));
-    if (!parts.length) continue;
-    const from = nodeBox(edge.from);
-    const to = nodeBox(edge.to);
-    if (!from || !to) continue;
-    const route = { points: routes.get(edge.id) ?? [] };
+    const points = routes.get(edge.id);
+    if (!parts.length || !points) continue;
+    const leg = longestRun(points);
+    if (!leg) continue;
     parts.forEach((part, index) => {
-      const labeled = transportArtwork(part)!;
+      const labeled = loadedTransport(part, edge.pack ?? "", edge.kind === "empty") ?? transportArtwork(part)!;
       const key = `${edge.id}::${part}`;
       const saved = doc.icons?.[key];
       const art = ART_BY_ID[iconDrawing(labeled.id, saved?.artwork)] ?? labeled;
-      const others = [...routes.entries()].filter(([id]) => id !== edge.id).flatMap(([, points]) => strokeBox(points));
-      const seat = iconSeat(saved, seatLineIcon(route.points, iconArtBox(art), index, parts.length, [...taken, ...others]));
-      taken.push(seat);
-      icons.push({ id: `icon:${key}`, edgeId: edge.id, art, x: seat.x, y: seat.y, width: seat.width, height: seat.height, ...(saved?.flip ? { flip: true } : {}), ...(saved?.turn ? { turn: saved.turn } : {}), ...(saved?.color ? { color: saved.color } : {}) });
+      runs.push({ edge, points, art, key, index, count: parts.length, posed: Boolean(saved && saved.placed !== false), saved, leg });
+    });
+  }
+  runs.sort((a, b) => b.leg.len - a.leg.len);
+  const claims: { artId: string; vertical: boolean; perp: number; a: number; b: number }[] = [];
+  const sharesRun = (artId: string, leg: { vertical: boolean; perp: number; a: number; b: number }) =>
+    claims.some(
+      (claim) =>
+        claim.artId === artId &&
+        claim.vertical === leg.vertical &&
+        Math.abs(claim.perp - leg.perp) < 22 &&
+        Math.min(claim.b, leg.b) - Math.max(claim.a, leg.a) > 36,
+    );
+  for (const run of runs) {
+    const legs = straightRuns(run.points);
+    if (!run.posed && legs.some((leg) => sharesRun(run.art.id, leg))) continue;
+    for (const leg of legs) claims.push({ artId: run.art.id, ...leg });
+    const seated = seatLineIcon(run.points, iconArtBox(run.art), run.index, run.count, taken, artFacesRight(run.art));
+    const seat = iconSeat(run.saved, seated);
+    const flip = run.posed ? run.saved?.flip : seated.flip;
+    const turn = run.posed ? run.saved?.turn : seated.turn;
+    taken.push(seat);
+    icons.push({
+      id: `icon:${run.key}`,
+      edgeId: run.edge.id,
+      art: run.art,
+      x: seat.x,
+      y: seat.y,
+      width: seat.width,
+      height: seat.height,
+      ...(flip ? { flip: true } : {}),
+      ...(turn ? { turn } : {}),
+      ...(run.saved?.color ? { color: run.saved.color } : {}),
     });
   }
   return icons;
+}
+
+function straightRuns(points: { x: number; y: number }[]) {
+  const runs: { vertical: boolean; perp: number; a: number; b: number; len: number }[] = [];
+  for (let index = 0; index < points.length - 1; index += 1) {
+    const from = points[index];
+    const to = points[index + 1];
+    const len = Math.hypot(to.x - from.x, to.y - from.y);
+    if (len < 48) continue;
+    const vertical = Math.abs(to.x - from.x) <= Math.abs(to.y - from.y);
+    runs.push({
+      vertical,
+      perp: vertical ? (from.x + to.x) / 2 : (from.y + to.y) / 2,
+      a: vertical ? Math.min(from.y, to.y) : Math.min(from.x, to.x),
+      b: vertical ? Math.max(from.y, to.y) : Math.max(from.x, to.x),
+      len,
+    });
+  }
+  return runs;
+}
+
+function longestRun(points: { x: number; y: number }[]) {
+  return straightRuns(points).sort((a, b) => b.len - a.len)[0] ?? null;
 }
 
 function laneMap(edges: SheetEdge[]) {

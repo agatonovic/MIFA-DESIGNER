@@ -444,7 +444,6 @@ function Glyph({ symbol, width, bottom }: { symbol: SymbolId; width: number; bot
       </g>
     );
   }
-  const dashed = symbol === "empty";
   return (
     <g>
       <rect
@@ -456,7 +455,6 @@ function Glyph({ symbol, width, bottom }: { symbol: SymbolId; width: number; bot
         fill="#fff"
         stroke={ink}
         strokeWidth={stroke}
-        strokeDasharray={dashed ? "5 3" : undefined}
       />
       {symbol === "dock" ? <DockMarks width={w} height={h} stroke={stroke} /> : null}
       {symbol === "warehouse" ? <ShelfMarks width={w} height={h} stroke={stroke} /> : null}

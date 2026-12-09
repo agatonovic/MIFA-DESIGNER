@@ -5274,6 +5274,36 @@ export function transportArtwork(label: string) {
   return match ? ART_BY_ID[match.id] : undefined;
 }
 
+const GENERIC_TRANSPORT = new Set([
+  "materials-truck-transfer",
+  "materials-forklift-transfer",
+  "materials-tugger-train-transfer-shelf-carts",
+  "materials-tugger-cart-transfer-br-ro-ro",
+  "materials-agc-transfer",
+  "materials-man-transfer",
+  "materials-push-cart-transfer",
+  "materials-sequenced-cart-transfer",
+]);
+
+const LOADED_TRANSPORT: { test: RegExp; sb: string; lv: string; sbEmpty: string; lvEmpty: string }[] = [
+  { test: /forklift|cariste/i, sb: "materials-forklift-sb-full", lv: "material-big-container-delivered-by-forklift-full", sbEmpty: "materials-forklift-sb-empty", lvEmpty: "material-big-container-delivered-by-forklift-empty" },
+  { test: /tugger\s*cart|ro-?ro|\bbr\b/i, sb: "material-tugger-cart-sb-full", lv: "material-tugger-cart-lv-full", sbEmpty: "material-tugger-cart-sb-empty", lvEmpty: "material-tugger-cart-lv-empty" },
+  { test: /tugger/i, sb: "material-tugger-train-sb-full", lv: "material-tugger-train-lv-full", sbEmpty: "material-tugger-train-sb-empty", lvEmpty: "material-tugger-train-lv-empty" },
+  { test: /truck|camion/i, sb: "materials-truck-sb-full", lv: "materials-truck-lv-full", sbEmpty: "materials-truck-sb-empty", lvEmpty: "materials-truck-lv-empty" },
+];
+
+/** The loaded or empty drawing for a transport word once the flow says small boxes or large volume. */
+export function loadedTransport(label: string, pack: "" | "SB" | "LV", empty: boolean) {
+  const named = transportArtwork(label);
+  if (named && !GENERIC_TRANSPORT.has(named.id)) return named;
+  if (pack !== "SB" && pack !== "LV") return named;
+  const word = label.trim().replace(/thugger/gi, "tugger");
+  const row = LOADED_TRANSPORT.find((item) => item.test.test(word));
+  if (!row) return named;
+  const id = pack === "LV" ? (empty ? row.lvEmpty : row.lv) : empty ? row.sbEmpty : row.sb;
+  return ART_BY_ID[id] ?? named;
+}
+
 const NUMBER = /-?\d+(?:\.\d+)?/g;
 const boundsCache = new WeakMap<SymbolArt, { x: number; y: number; width: number; height: number }>();
 
@@ -5353,51 +5383,110 @@ export function forkliftWheel(art: SymbolArt) {
   return wheel || null;
 }
 
-const wheelPxCache = new Map<number, number>();
+const facingCache = new WeakMap<SymbolArt, boolean>();
 
-function referenceWheelPx(longest: number) {
-  const cached = wheelPxCache.get(longest);
-  if (cached) return cached;
-  const art = ART_BY_ID[FORKLIFT_REFERENCE];
-  const bounds = artBounds(art);
-  const px = ((forkliftWheel(art) ?? 1) * longest) / Math.max(bounds.width, bounds.height);
-  wheelPxCache.set(longest, px);
-  return px;
+/**
+ * Trucks and tuggers are drawn with the cab on the right.
+ * The empty forklifts are drawn the other way, load on the left, so a mirror would point them backwards.
+ */
+export function artFacesRight(art: SymbolArt) {
+  const cached = facingCache.get(art);
+  if (cached !== undefined) return cached;
+  let faces = true;
+  if (FORKLIFT_ART.has(art.id)) {
+    const wheels: number[] = [];
+    let cargoLo = Infinity;
+    let cargoHi = -Infinity;
+    for (const path of art.paths) {
+      const nums = path.d.match(NUMBER);
+      if (!nums) continue;
+      let minX = Infinity;
+      let maxX = -Infinity;
+      let minY = Infinity;
+      let maxY = -Infinity;
+      for (let index = 0; index + 1 < nums.length; index += 2) {
+        const x = Number(nums[index]);
+        const y = Number(nums[index + 1]);
+        if (x < minX) minX = x;
+        if (y < minY) minY = y;
+        if (x > maxX) maxX = x;
+        if (y > maxY) maxY = y;
+      }
+      const width = maxX - minX;
+      const height = maxY - minY;
+      if (width <= 0 || height <= 0) continue;
+      const center = (minX + maxX) / 2;
+      if (path.fill === "#000000" && path.d.includes("C")) {
+        const ratio = width / height;
+        if (ratio >= 0.8 && ratio <= 1.25) wheels.push(center);
+      }
+      if (path.fill === "#ffffff" || path.fill === "#00ff00" || path.fill === "#00b0f0") {
+        if (center < cargoLo) cargoLo = center;
+        if (center > cargoHi) cargoHi = center;
+      }
+    }
+    if (wheels.length && Number.isFinite(cargoLo)) {
+      const wheel = (Math.min(...wheels) + Math.max(...wheels)) / 2;
+      faces = (cargoLo + cargoHi) / 2 >= wheel;
+    }
+  }
+  facingCache.set(art, faces);
+  return faces;
 }
 
-function fittedScale(art: SymbolArt, bounds: { width: number; height: number }, longest: number) {
+/** Buildings share a long side. Vehicles, stocks, and notes share a height, so 100% looks alike on the sheet. */
+const SHEET_BAND = 48;
+const SHEET_LONG = 280;
+const LINE_BAND = 28;
+const LINE_LONG = 148;
+
+function longestScale(bounds: { width: number; height: number }, longest: number) {
+  let scale = longest / Math.max(bounds.width, bounds.height, 1);
+  const minShort = longest * (28 / 132);
+  if (Math.min(bounds.width, bounds.height) * scale < minShort) scale = minShort / Math.min(bounds.width, bounds.height, 1);
+  return scale;
+}
+
+function bandScale(bounds: { width: number; height: number }, band: number, longCap: number) {
+  const short = Math.min(bounds.width, bounds.height);
+  const long = Math.max(bounds.width, bounds.height);
+  let scale = band / Math.max(short, 1);
+  if (long * scale > longCap) scale = longCap / Math.max(long, 1);
+  return scale;
+}
+
+function buildingArt(art: SymbolArt) {
+  return art.folder === "Process" || art.id.startsWith("process-");
+}
+
+function fittedScale(art: SymbolArt, bounds: { width: number; height: number }, mode: "sheet" | "line") {
   if (art.id === "material-cart-train-empty") {
     const reference = ART_BY_ID["material-cart-train-lv-full"];
-    return fittedScale(reference, artBounds(reference), longest);
+    return fittedScale(reference, artBounds(reference), mode);
   }
   const wheel = forkliftWheel(art);
-  if (wheel) return referenceWheelPx(longest) / wheel;
-  let scale = longest / Math.max(bounds.width, bounds.height);
-  const minShort = longest * (28 / 132);
-  if (Math.min(bounds.width, bounds.height) * scale < minShort) scale = minShort / Math.min(bounds.width, bounds.height);
-  return scale;
+  if (wheel) {
+    const reference = ART_BY_ID[FORKLIFT_REFERENCE];
+    const refScale = scaleOf(reference, artBounds(reference), mode);
+    return ((forkliftWheel(reference) ?? 1) * refScale) / wheel;
+  }
+  return scaleOf(art, bounds, mode);
+}
+
+function scaleOf(art: SymbolArt, bounds: { width: number; height: number }, mode: "sheet" | "line") {
+  if (buildingArt(art)) return longestScale(bounds, mode === "sheet" ? 132 : 72);
+  return bandScale(bounds, mode === "sheet" ? SHEET_BAND : LINE_BAND, mode === "sheet" ? SHEET_LONG : LINE_LONG);
 }
 
 export function artBox(art: SymbolArt) {
   const bounds = artBounds(art);
-  const scale = fittedScale(art, bounds, 132);
+  const scale = fittedScale(art, bounds, "sheet");
   return { width: Math.round(bounds.width * scale), height: Math.round(bounds.height * scale) };
 }
 
 /** The size a transport picture has on a line. A forklift stays the same size when its load changes. */
 export function iconArtBox(art: SymbolArt): { width: number; height: number } {
   const bounds = artBounds(art);
-  if (art.id === "material-cart-train-empty") {
-    const reference = ART_BY_ID["material-cart-train-lv-full"];
-    const scale = iconArtBox(reference).width / artBounds(reference).width;
-    return { width: bounds.width * scale, height: bounds.height * scale };
-  }
-  const wheel = forkliftWheel(art);
-  if (!wheel) {
-    const longest = Math.max(bounds.width, bounds.height);
-    const fit = longest > 0 ? 72 / longest : 1;
-    return { width: bounds.width * fit, height: bounds.height * fit };
-  }
-  const scale = referenceWheelPx(72) / wheel;
+  const scale = fittedScale(art, bounds, "line");
   return { width: bounds.width * scale, height: bounds.height * scale };
 }

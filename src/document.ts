@@ -308,7 +308,26 @@ export type SheetEdge = {
   kind: FlowKind;
   label: string;
   flowIds: string[];
+  /** Small boxes and large volume each keep their own line when both use the same hop. */
+  pack?: "SB" | "LV";
 };
+
+/** Small boxes are green, large volume is symbol blue, empties are black, and information is a dashed blue. */
+export function flowInk(edge: { kind: FlowKind; pack?: "SB" | "LV" }): { stroke: string; dash: string } {
+  if (edge.kind === "information") return { stroke: "#1b4f9c", dash: "5 4" };
+  if (edge.kind === "empty") return { stroke: "#202124", dash: "" };
+  if (edge.pack === "LV") return { stroke: "#00b0f0", dash: "" };
+  if (edge.pack === "SB") return { stroke: "#00ff00", dash: "" };
+  return { stroke: "#202124", dash: "" };
+}
+
+/** Outline a symbol in its packaging color when every flow through it uses that packaging. An empty store stays black, with the return. */
+export function packInk(kind: NodeKind, packs: Array<"" | "SB" | "LV">): string | undefined {
+  if (kind === "supplier" || kind === "dock" || kind === "line" || kind === "it" || kind === "empties" || kind === "emptiesDock") return undefined;
+  const named = [...new Set(packs.filter((pack) => pack === "SB" || pack === "LV"))];
+  if (named.length !== 1) return undefined;
+  return named[0] === "LV" ? "#00b0f0" : "#00ff00";
+}
 
 export type Sheet = {
   nodes: SheetNode[];
@@ -1221,6 +1240,7 @@ type DraftEdge = {
   kind: FlowKind;
   labels: Set<string>;
   flowIds: Set<string>;
+  pack?: "SB" | "LV";
 };
 
 function ensureNode(nodes: Map<string, DraftNode>, kind: NodeKind, key: string, label: string, lane: number, flowId: string) {
@@ -1235,16 +1255,17 @@ function ensureNode(nodes: Map<string, DraftNode>, kind: NodeKind, key: string, 
   return id;
 }
 
-function ensureEdge(edges: Map<string, DraftEdge>, from: string, to: string, kind: FlowKind, label: string, flowId: string) {
+function ensureEdge(edges: Map<string, DraftEdge>, from: string, to: string, kind: FlowKind, label: string, flowId: string, pack: Flow["packaging"]) {
   if (!from || !to || from === to) return;
-  const id = `${from}>${to}:${kind}`;
+  const split = kind === "information" ? "" : pack === "LV" ? "LV" : "SB";
+  const id = split ? `${from}>${to}:${kind}:${split}` : `${from}>${to}:${kind}`;
   const existing = edges.get(id);
   if (existing) {
     existing.flowIds.add(flowId);
     if (label) existing.labels.add(label);
     return;
   }
-  edges.set(id, { id, from, to, kind, labels: new Set(label ? [label] : []), flowIds: new Set([flowId]) });
+  edges.set(id, { id, from, to, kind, labels: new Set(label ? [label] : []), flowIds: new Set([flowId]), ...(split ? { pack: split } : {}) });
 }
 
 export function buildSheet(doc: MifaDocument): Sheet {
@@ -1284,34 +1305,30 @@ export function buildSheet(doc: MifaDocument): Sheet {
     if (bufferId) steps.push({ id: bufferId, label: text(flow.transportTruck) });
     if (warehouseId) steps.push({ id: warehouseId, label: text(flow.transportToWarehouse) });
     for (let i = 1; i < steps.length; i += 1) {
-      ensureEdge(edges, steps[i - 1].id, steps[i].id, "material", steps[i].label, flow.id);
+      ensureEdge(edges, steps[i - 1].id, steps[i].id, "material", steps[i].label, flow.id, flow.packaging);
     }
     const upstream = warehouseId || bufferId || dockId || supplierId;
-    if (kitId) ensureEdge(edges, upstream, kitId, "material", text(flow.transportToKitting), flow.id);
-    if (seqId) ensureEdge(edges, upstream, seqId, "material", text(flow.transportToSequencing), flow.id);
-    if (kitId && lineId) ensureEdge(edges, kitId, lineId, "material", text(flow.transportKitToLine), flow.id);
-    if (seqId && lineId) ensureEdge(edges, seqId, lineId, "material", text(flow.transportSeqToLine), flow.id);
+    if (kitId) ensureEdge(edges, upstream, kitId, "material", text(flow.transportToKitting), flow.id, flow.packaging);
+    if (seqId) ensureEdge(edges, upstream, seqId, "material", text(flow.transportToSequencing), flow.id, flow.packaging);
+    if (kitId && lineId) ensureEdge(edges, kitId, lineId, "material", text(flow.transportKitToLine), flow.id, flow.packaging);
+    if (seqId && lineId) ensureEdge(edges, seqId, lineId, "material", text(flow.transportSeqToLine), flow.id, flow.packaging);
     if (!kitId && !seqId && lineId && upstream && upstream !== lineId) {
-      ensureEdge(edges, upstream, lineId, "material", text(flow.transportKitToLine) || (flow.direct ? "Direct" : ""), flow.id);
+      ensureEdge(edges, upstream, lineId, "material", text(flow.transportKitToLine) || (flow.direct ? "Direct" : ""), flow.id, flow.packaging);
     }
 
     if (emptiesId) {
-      if (text(flow.emptiesFromLine) && lineId) ensureEdge(edges, lineId, emptiesId, "empty", text(flow.emptiesFromLine), flow.id);
-      if (text(flow.emptiesFromKitting) && kitId) ensureEdge(edges, kitId, emptiesId, "empty", text(flow.emptiesFromKitting), flow.id);
-      if (text(flow.emptiesFromSequencing) && seqId) ensureEdge(edges, seqId, emptiesId, "empty", text(flow.emptiesFromSequencing), flow.id);
-      const hasReturn =
-        (text(flow.emptiesFromLine) && lineId) ||
-        (text(flow.emptiesFromKitting) && kitId) ||
-        (text(flow.emptiesFromSequencing) && seqId);
-      if (!hasReturn && lineId) ensureEdge(edges, lineId, emptiesId, "empty", "", flow.id);
-      if (emptiesDockId) ensureEdge(edges, emptiesId, emptiesDockId, "empty", "", flow.id);
+      const returnsUpstream = (text(flow.emptiesFromKitting) && kitId) || (text(flow.emptiesFromSequencing) && seqId);
+      if (text(flow.emptiesFromLine) && lineId && !returnsUpstream) ensureEdge(edges, lineId, emptiesId, "empty", text(flow.emptiesFromLine), flow.id, flow.packaging);
+      if (text(flow.emptiesFromKitting) && kitId) ensureEdge(edges, kitId, emptiesId, "empty", text(flow.emptiesFromKitting), flow.id, flow.packaging);
+      if (text(flow.emptiesFromSequencing) && seqId) ensureEdge(edges, seqId, emptiesId, "empty", text(flow.emptiesFromSequencing), flow.id, flow.packaging);
+      if (emptiesDockId) ensureEdge(edges, emptiesId, emptiesDockId, "empty", "", flow.id, flow.packaging);
     }
 
     if (text(flow.trigger) || text(flow.system)) {
       const system = text(flow.system) || "IT";
       const itId = ensureNode(nodes, "it", system, system, -1, flow.id);
       const target = warehouseId || lineId || dockId;
-      if (target) ensureEdge(edges, itId, target, "information", text(flow.trigger), flow.id);
+      if (target) ensureEdge(edges, itId, target, "information", text(flow.trigger), flow.id, flow.packaging);
     }
   }
 
@@ -1339,7 +1356,7 @@ export function buildSheet(doc: MifaDocument): Sheet {
   const columns = [0, 1, 2, 3, 4].filter((column) => flowNodes.some((node) => COLUMN[node.kind] === column));
   const columnX = new Map<number, number>();
   let cursorX = 56;
-  const COLUMN_GAP = 96;
+  const COLUMN_GAP = 280;
   for (const column of columns) {
     columnX.set(column, cursorX);
     const width = Math.max(
@@ -1468,7 +1485,7 @@ export function buildSheet(doc: MifaDocument): Sheet {
     const height = saved?.height ?? lineSpan;
     const pos = savedPlace(doc, node.id);
     placed.set(node.id, {
-      x: pos?.x ?? contentRight + 88,
+      x: pos?.x ?? contentRight + 200,
       y: pos?.y ?? contentTop + index * (height + 24),
       width,
       height,
@@ -1485,33 +1502,64 @@ export function buildSheet(doc: MifaDocument): Sheet {
     });
   const stores = returns.filter((node) => node.kind === "empties");
   const docks = returns.filter((node) => node.kind === "emptiesDock");
-  const RETURN_GAP = 40;
-  const spanOf = (list: DraftNode[]) =>
-    list.reduce((sum, node, index) => sum + boxSize(doc, node.id, KIND_SYMBOL[node.kind]).width + (index ? RETURN_GAP : 0), 0);
-  const returnRight = (lineAnchor?.x ?? contentRight + 88) - 32;
-  const storeSpan = spanOf(stores);
-  const dockSpan = spanOf(docks);
-  const seam = stores.length && docks.length ? RETURN_GAP : 0;
-  const sameRow = returnRight - storeSpan - seam - dockSpan >= 56;
-  const storeHeight = stores.reduce((height, node) => Math.max(height, boxSize(doc, node.id, KIND_SYMBOL[node.kind]).height), 0);
-  const packReturn = (list: DraftNode[], rightEdge: number, y: number) => {
-    let cursor = rightEdge;
-    for (const node of list) {
-      const size = boxSize(doc, node.id, KIND_SYMBOL[node.kind]);
-      const pos = savedPlace(doc, node.id);
-      cursor -= size.width;
-      placed.set(node.id, {
-        x: pos?.x ?? cursor,
-        y: pos?.y ?? y,
-        width: size.width,
-        height: size.height,
-      });
-      cursor -= RETURN_GAP;
-    }
+  const HOP = 40;
+  const GROUP_GAP = 80;
+  const returnRight = (lineAnchor?.x ?? contentRight + 200) - 32;
+  const docksByStore = new Map<string, DraftNode[]>();
+  for (const edge of edges.values()) {
+    if (edge.kind !== "empty") continue;
+    const from = nodes.get(edge.from);
+    const to = nodes.get(edge.to);
+    if (from?.kind !== "empties" || to?.kind !== "emptiesDock") continue;
+    const list = docksByStore.get(from.id) ?? [];
+    if (!list.some((dock) => dock.id === to.id)) list.push(to);
+    docksByStore.set(from.id, list);
+  }
+  const byLane = (a: DraftNode, b: DraftNode) => Math.min(...a.lanes) - Math.min(...b.lanes) || a.label.localeCompare(b.label);
+  const sizeOf = (node: DraftNode) => boxSize(doc, node.id, KIND_SYMBOL[node.kind]);
+  const parkReturn = (node: DraftNode, x: number, y: number) => {
+    const size = sizeOf(node);
+    const pos = savedPlace(doc, node.id);
+    placed.set(node.id, { x: pos?.x ?? x, y: pos?.y ?? y, width: size.width, height: size.height });
+    return size;
   };
-  const returnY = contentBottom + 72;
-  packReturn(stores, returnRight, returnY);
-  packReturn(docks, sameRow ? returnRight - storeSpan - seam : returnRight, sameRow ? returnY : returnY + storeHeight + 36);
+  let cursor = 56;
+  let returnY = contentBottom + 88;
+  let bandHeight = 0;
+  const claimed = new Set<string>();
+  for (const store of [...stores].sort(byLane)) {
+    const mine = (docksByStore.get(store.id) ?? []).sort(byLane);
+    for (const dock of mine) claimed.add(dock.id);
+    const storeSize = sizeOf(store);
+    const dockWidth = mine.reduce((width, dock) => Math.max(width, sizeOf(dock).width), 0);
+    const span = (mine.length ? dockWidth + HOP : 0) + storeSize.width;
+    const stack = mine.slice(1).reduce((sum, dock) => sum + sizeOf(dock).height + 16, 0);
+    const height = Math.max(storeSize.height, mine[0] ? sizeOf(mine[0]).height + stack : 0);
+    if (cursor > 56 && cursor + span > returnRight) {
+      cursor = 56;
+      returnY += bandHeight + 48;
+      bandHeight = 0;
+    }
+    let dockY = returnY;
+    for (const dock of mine) {
+      const size = parkReturn(dock, cursor, dockY);
+      dockY += size.height + 16;
+    }
+    parkReturn(store, cursor + (mine.length ? dockWidth + HOP : 0), returnY);
+    cursor += span + GROUP_GAP;
+    bandHeight = Math.max(bandHeight, height);
+  }
+  for (const dock of docks.filter((node) => !claimed.has(node.id)).sort(byLane)) {
+    const size = sizeOf(dock);
+    if (cursor > 56 && cursor + size.width > returnRight) {
+      cursor = 56;
+      returnY += bandHeight + 48;
+      bandHeight = 0;
+    }
+    parkReturn(dock, cursor, returnY);
+    cursor += size.width + GROUP_GAP;
+    bandHeight = Math.max(bandHeight, size.height);
+  }
 
   const sheetNodes: SheetNode[] = [...nodes.values()].map((node) => {
     const box = placed.get(node.id)!;
@@ -1531,6 +1579,7 @@ export function buildSheet(doc: MifaDocument): Sheet {
     kind: edge.kind,
     label: [...edge.labels].join(" · "),
     flowIds: [...edge.flowIds],
+    ...(edge.pack ? { pack: edge.pack } : {}),
   }));
 
   const page = sheetBox(doc);
@@ -1818,9 +1867,16 @@ export function edgeRoute(from: SheetNode, to: SheetNode, bend?: LineBend, lane 
   const toCenter = { x: target.x + target.width / 2, y: target.y + target.height / 2 };
   const dx = toCenter.x - fromCenter.x;
   const dy = toCenter.y - fromCenter.y;
-  const horizontal = Math.abs(dx) >= Math.abs(dy);
   const placed = Math.abs(guide?.x ?? 0) > 0.5 || Math.abs(guide?.y ?? 0) > 0.5;
-  const laneShift = placed ? 0 : lane * 16;
+  if (!placed && from.kind !== to.kind && (from.kind === "line" || to.kind === "line")) {
+    const beside = routeBesideLine(source, target, from.kind === "line", fan);
+    if (beside) {
+      const cleared = keepOffSymbols(beside, avoid, source, target);
+      return packRoute(cleared, pointToPort(source, cleared[0]), pointToPort(target, cleared[cleared.length - 1]));
+    }
+  }
+  const horizontal = Math.abs(dx) >= Math.abs(dy);
+  const laneShift = placed ? 0 : lane * 28;
   const shiftX = (guide?.x ?? 0) + (horizontal ? 0 : laneShift);
   const shiftY = (guide?.y ?? 0) + (horizontal ? laneShift : 0);
   const sharedY = Math.abs(shiftY) < 0.5 ? sharedAxis(fromCenter.y, source.y, source.height, toCenter.y, target.y, target.height) : null;
@@ -1829,7 +1885,7 @@ export function edgeRoute(from: SheetNode, to: SheetNode, bend?: LineBend, lane 
   if (!placed && !canRunStraight) {
     const elbow = openElbow(source, target, shiftX, shiftY, fan);
     if (elbow) {
-      const cleared = fan === 0 ? elbow : clearTrunk(elbow, avoid.map(symbolOutline), source, target, fan);
+      const cleared = keepOffSymbols(clearTrunk(elbow, avoid, source, target, fan), avoid, source, target);
       return packRoute(cleared, pointToPort(source, cleared[0]), pointToPort(target, cleared[cleared.length - 1]));
     }
   }
@@ -1847,7 +1903,263 @@ export function edgeRoute(from: SheetNode, to: SheetNode, bend?: LineBend, lane 
   const points = horizontal
     ? [start, { x: midX, y: start.y }, { x: midX, y: end.y }, end]
     : [start, { x: start.x, y: midY }, { x: end.x, y: midY }, end];
-  return finish(points, pointToPort(source, start), pointToPort(target, end));
+  const cleared = keepOffSymbols(points, avoid, source, target);
+  return finish(cleared, pointToPort(source, cleared[0]), pointToPort(target, cleared[cleared.length - 1]));
+}
+
+/** A symbol beside the production line meets it on the facing side, level with that symbol. The line's own center is the middle of the whole line, so chasing it sends the stroke over the top or under the bottom of a kit or sequencer. */
+function routeBesideLine(source: Outline, target: Outline, fromIsLine: boolean, fan: number): Point[] | null {
+  const line = fromIsLine ? source : target;
+  const other = fromIsLine ? target : source;
+  const overlaps = other.y < line.y + line.height - 8 && other.y + other.height > line.y + 8;
+  if (!overlaps) return null;
+  const lineOnRight = line.x + line.width / 2 >= other.x + other.width / 2;
+  const at = clampPort(other.y + other.height / 2 + (fromIsLine ? 0 : fan), line.y, line.height);
+  const otherAt = clampPort(at, other.y, other.height);
+  const linePoint = { x: lineOnRight ? line.x : line.x + line.width, y: at };
+  const otherPoint = { x: lineOnRight ? other.x + other.width : other.x, y: otherAt };
+  const start = fromIsLine ? linePoint : otherPoint;
+  const end = fromIsLine ? otherPoint : linePoint;
+  if (Math.abs(start.y - end.y) < 1) return [start, end];
+  const span = lineOnRight ? line.x - (other.x + other.width) : other.x - (line.x + line.width);
+  if (span < 28) return [start, end];
+  const trunk = lineOnRight ? other.x + other.width + Math.min(20, span / 3) : other.x - Math.min(20, span / 3);
+  return dropColinear(dedupe([start, { x: trunk, y: start.y }, { x: trunk, y: end.y }, end]));
+}
+
+/** A stable extra step so two lines that dodge the same symbol do not land on top of each other. */
+export function channelBias(id: string) {
+  let hash = 0;
+  for (let index = 0; index < id.length; index += 1) hash = (hash + id.charCodeAt(index) * (index + 1)) % 5;
+  return hash * 22;
+}
+
+/** Slide a run off any symbol it would cross. The two ends stay on their own symbols. */
+export function keepOffSymbols(
+  points: { x: number; y: number }[],
+  avoid: { x: number; y: number; width: number; height: number }[],
+  source: Outline,
+  target: Outline,
+  spread = 0,
+) {
+  if (points.length < 2 || avoid.length === 0) return points;
+  const current = points.map((point) => ({ ...point }));
+  const blocks = (from: { x: number; y: number }, to: { x: number; y: number }) => avoid.filter((box) => crossesBox([from, to], box));
+  {
+    const next: { x: number; y: number }[] = [{ ...current[0] }];
+    let changed = false;
+    const push = (point: { x: number; y: number }) => {
+      const prev = next[next.length - 1];
+      if (!prev || Math.abs(prev.x - point.x) > 0.5 || Math.abs(prev.y - point.y) > 0.5) next.push(point);
+    };
+    for (let index = 0; index < current.length - 1; index += 1) {
+      const from = next[next.length - 1];
+      const to = current[index + 1];
+      const hits = blocks(from, to);
+      if (!hits.length) {
+        push(to);
+        continue;
+      }
+      const vertical = Math.abs(to.x - from.x) <= Math.abs(to.y - from.y);
+      const pad = 18;
+      const cornerInside = index < current.length - 2 && hits.some((box) => to.x > box.x + 1 && to.x < box.x + box.width - 1 && to.y > box.y + 1 && to.y < box.y + box.height - 1);
+      const origin = vertical ? from.x : from.y;
+      const clearOf = (at: number) => at + Math.sign(at - origin || 1) * spread;
+      const choices = vertical
+        ? [clearOf(Math.min(...hits.map((box) => box.x)) - pad), clearOf(Math.max(...hits.map((box) => box.x + box.width)) + pad)].sort((a, b) => Math.abs(from.x - a) - Math.abs(from.x - b))
+        : [clearOf(Math.min(...hits.map((box) => box.y)) - pad), clearOf(Math.max(...hits.map((box) => box.y + box.height)) + pad)].sort((a, b) => Math.abs(from.y - a) - Math.abs(from.y - b));
+      const shifted = choices
+        .map((at) => (vertical ? [{ x: at, y: from.y }, { x: at, y: to.y }] : [{ x: from.x, y: at }, { x: to.x, y: at }]))
+        .find((side) => {
+          const clear = blocks(from, side[0]).length === 0 && blocks(side[0], side[1]).length === 0 && (cornerInside || blocks(side[1], to).length === 0);
+          const middleClear = !crossesBox(side, source) && !crossesBox(side, target);
+          const jogClear = (cornerInside || !crossesBox([side[1], to], source)) && !crossesBox([from, side[0]], target);
+          return clear && middleClear && jogClear && !pathCrosses(next, from, side[0]) && !pathCrosses(next, side[0], side[1]);
+        });
+      if (!shifted) {
+        push(to);
+        continue;
+      }
+      const prev = next.length >= 2 ? next[next.length - 2] : null;
+      const turnsBack = prev && (
+        (Math.abs(prev.x - from.x) < 0.5 && Math.abs(from.x - shifted[0].x) < 0.5 && (from.y - prev.y) * (shifted[0].y - from.y) < 0) ||
+        (Math.abs(prev.y - from.y) < 0.5 && Math.abs(from.y - shifted[0].y) < 0.5 && (from.x - prev.x) * (shifted[0].x - from.x) < 0)
+      );
+      if (turnsBack) next.pop();
+      for (const point of shifted) push(point);
+      if (cornerInside) current[index + 1] = shifted[1];
+      else push(to);
+      changed = true;
+    }
+    if (!changed) return points;
+    return dropColinear(dedupe(next));
+  }
+}
+
+function pathCrosses(points: { x: number; y: number }[], from: { x: number; y: number }, to: { x: number; y: number }) {
+  for (let index = 0; index < points.length - 1; index += 1) {
+    const a = points[index];
+    const b = points[index + 1];
+    const vertical = Math.abs(from.x - to.x) < 0.5;
+    const otherVertical = Math.abs(a.x - b.x) < 0.5;
+    if (vertical === otherVertical) continue;
+    const vx1 = vertical ? from.x : a.x;
+    const vy1 = vertical ? Math.min(from.y, to.y) : Math.min(a.y, b.y);
+    const vy2 = vertical ? Math.max(from.y, to.y) : Math.max(a.y, b.y);
+    const hx1 = vertical ? Math.min(a.x, b.x) : Math.min(from.x, to.x);
+    const hx2 = vertical ? Math.max(a.x, b.x) : Math.max(from.x, to.x);
+    const hy = vertical ? a.y : from.y;
+    if (vx1 > hx1 + 0.5 && vx1 < hx2 - 0.5 && hy > vy1 + 0.5 && hy < vy2 - 0.5) return true;
+  }
+  return false;
+}
+
+const CHANNEL_STEP = 32;
+
+/**
+ * Lines that share a channel are drawn as separate lines, including where they leave a symbol and where they arrive.
+ * A run with nothing else in its channel is left as it is.
+ */
+export function divideTrunks(
+  routes: { id: string; pack?: "SB" | "LV"; points: { x: number; y: number }[]; from?: Outline; to?: Outline }[],
+) {
+  type Seg = { id: string; vertical: boolean; perp: number; a: number; b: number; len: number };
+  const segs: Seg[] = [];
+  for (const route of routes) {
+    for (let index = 0; index < route.points.length - 1; index += 1) {
+      const from = route.points[index];
+      const to = route.points[index + 1];
+      const vertical = Math.abs(from.x - to.x) < 0.5 && Math.abs(from.y - to.y) >= 64;
+      const horizontal = Math.abs(from.y - to.y) < 0.5 && Math.abs(from.x - to.x) >= 64;
+      if (!vertical && !horizontal) continue;
+      const a = vertical ? Math.min(from.y, to.y) : Math.min(from.x, to.x);
+      const b = vertical ? Math.max(from.y, to.y) : Math.max(from.x, to.x);
+      segs.push({ id: route.id, vertical, perp: vertical ? (from.x + to.x) / 2 : (from.y + to.y) / 2, a, b, len: b - a });
+    }
+  }
+  const boxesOf = new Map(routes.map((route) => [route.id, [route.from, route.to].filter((box): box is Outline => Boolean(box))]));
+  const shift = new Map<string, { x: number; y: number; xPerp: number; yPerp: number; xLen: number; yLen: number }>();
+  const note = (id: string, axis: "x" | "y", delta: number, perp: number, len: number) => {
+    const current = shift.get(id) ?? { x: 0, y: 0, xPerp: 0, yPerp: 0, xLen: -1, yLen: -1 };
+    const lenKey = axis === "x" ? "xLen" : "yLen";
+    if (len <= current[lenKey]) return;
+    current[axis] = delta;
+    current[axis === "x" ? "xPerp" : "yPerp"] = perp;
+    current[lenKey] = len;
+    shift.set(id, current);
+  };
+  for (const vertical of [true, false]) {
+    const items = segs.filter((seg) => seg.vertical === vertical);
+    const parent = items.map((_, index) => index);
+    const find = (index: number): number => (parent[index] === index ? index : (parent[index] = find(parent[index])));
+    for (let index = 0; index < items.length; index += 1) {
+      for (let other = index + 1; other < items.length; other += 1) {
+        const left = items[index];
+        const right = items[other];
+        if (left.id === right.id || Math.abs(left.perp - right.perp) > 10) continue;
+        if (Math.min(left.b, right.b) - Math.max(left.a, right.a) < 64) continue;
+        parent[find(index)] = find(other);
+      }
+    }
+    const buckets = new Map<number, Seg[]>();
+    items.forEach((seg, index) => {
+      const root = find(index);
+      const list = buckets.get(root) ?? [];
+      list.push(seg);
+      buckets.set(root, list);
+    });
+    for (const group of buckets.values()) {
+      const longest = new Map<string, Seg>();
+      for (const seg of group) {
+        const prev = longest.get(seg.id);
+        if (!prev || seg.len > prev.len) longest.set(seg.id, seg);
+      }
+      const members = [...longest.values()].sort((left, right) => left.perp - right.perp || left.id.localeCompare(right.id));
+      if (members.length < 2) continue;
+      const mean = members.reduce((sum, seg) => sum + seg.perp, 0) / members.length;
+      const boxes = members.flatMap((seg) => boxesOf.get(seg.id) ?? []);
+      let openNegative = 480;
+      let openPositive = 480;
+      for (const box of boxes) {
+        const start = vertical ? box.x : box.y;
+        const end = start + (vertical ? box.width : box.height);
+        if (end <= mean + 1) openNegative = Math.min(openNegative, mean - end);
+        else if (start >= mean - 1) openPositive = Math.min(openPositive, start - mean);
+        else {
+          openNegative = Math.min(openNegative, mean - start);
+          openPositive = Math.min(openPositive, end - mean);
+        }
+      }
+      const side = openNegative > openPositive * 1.5 ? -1 : openPositive > openNegative * 1.5 ? 1 : 0;
+      members.forEach((seg, index) => {
+        const slot = side === 0 ? (index - (members.length - 1) / 2) * CHANNEL_STEP : side * index * CHANNEL_STEP;
+        note(seg.id, vertical ? "x" : "y", mean + slot - seg.perp, seg.perp, seg.len);
+      });
+    }
+  }
+  const out = new Map<string, { x: number; y: number }[]>();
+  for (const route of routes) {
+    const moved = shift.get(route.id);
+    if (!moved || (!moved.x && !moved.y)) continue;
+    out.set(route.id, offsetTrunk(route.points, moved.x, moved.y, route.from, route.to, moved.xPerp, moved.yPerp));
+  }
+  return out;
+}
+
+function offsetTrunk(
+  points: { x: number; y: number }[],
+  dx: number,
+  dy: number,
+  from: Outline | undefined,
+  to: Outline | undefined,
+  xPerp: number,
+  yPerp: number,
+) {
+  if (points.length < 2 || (!dx && !dy)) return points;
+  const shifted = points.map((point) => ({ ...point }));
+  for (let index = 0; index < points.length - 1; index += 1) {
+    const start = points[index];
+    const end = points[index + 1];
+    const vertical = Math.abs(start.x - end.x) < 0.5 && Math.abs(start.y - end.y) >= 0.5;
+    const horizontal = Math.abs(start.y - end.y) < 0.5 && Math.abs(start.x - end.x) >= 0.5;
+    if (vertical && dx && Math.abs((start.x + end.x) / 2 - xPerp) <= 10) {
+      shifted[index].x += dx;
+      shifted[index + 1].x += dx;
+    }
+    if (horizontal && dy && Math.abs((start.y + end.y) / 2 - yPerp) <= 10) {
+      shifted[index].y += dy;
+      shifted[index + 1].y += dy;
+    }
+  }
+  const out = [...shifted];
+  if (from) out.splice(0, 1, ...landOnSymbol(points[0], out[1], from));
+  if (to) {
+    const last = out.length - 1;
+    out.splice(last, 1, ...landOnSymbol(points[points.length - 1], out[last - 1], to).reverse());
+  }
+  return dropColinear(dedupe(out));
+}
+
+/** Meet the symbol on its edge without folding the line back on itself. */
+function landOnSymbol(original: { x: number; y: number }, neighbor: { x: number; y: number }, box: Outline) {
+  const inset = Math.min(8, Math.min(box.width, box.height) / 3);
+  const withinY = neighbor.y >= box.y + 4 && neighbor.y <= box.y + box.height - 4;
+  const withinX = neighbor.x >= box.x + 4 && neighbor.x <= box.x + box.width - 4;
+  const toLeft = Math.abs(original.x - box.x);
+  const toRight = Math.abs(original.x - (box.x + box.width));
+  const toTop = Math.abs(original.y - box.y);
+  const toBottom = Math.abs(original.y - (box.y + box.height));
+  const onSide = Math.min(toLeft, toRight) <= Math.min(toTop, toBottom) + 0.5 && Math.min(toLeft, toRight) <= 24;
+  if (onSide && withinY) return [{ x: toLeft <= toRight ? box.x : box.x + box.width, y: neighbor.y }];
+  if (!onSide && withinX && Math.abs(neighbor.y - original.y) < 0.5) {
+    const y = toTop <= toBottom ? box.y : box.y + box.height;
+    const x = clamp(neighbor.x, box.x + inset, box.x + Math.max(inset, box.width - inset));
+    return [{ x, y }];
+  }
+  if (withinY) return [{ x: neighbor.x <= box.x + box.width / 2 ? box.x : box.x + box.width, y: neighbor.y }];
+  const y = neighbor.y < box.y + box.height / 2 ? box.y : box.y + box.height;
+  const x = clamp(original.x, box.x + inset, box.x + Math.max(inset, box.width - inset));
+  return [{ x, y }, { x, y: neighbor.y }];
 }
 
 /** Line that leaves the chosen side and meets the other symbol where it was clicked, including along a long edge. */
@@ -2727,68 +3039,74 @@ function boxesMeet(a: { x: number; y: number; width: number; height: number }, b
   return a.x < b.x + b.width + pad && a.x + a.width + pad > b.x && a.y < b.y + b.height + pad && a.y + a.height + pad > b.y;
 }
 
-/** Seat a transport icon beside the longest straight run, clear of the stroke, the corners, and anything already sitting there. `natural` is the icon's own size. */
+/** Turn or mirror a drawing so its nose follows the way the line runs. `facesRight` is how the artwork itself is drawn. A vertical pose is mirrored first, then turned, matching the way the sheet paints it. */
+function travelPose(from: { x: number; y: number }, to: { x: number; y: number }, facesRight = true): { vertical: boolean; turn?: QuarterTurn; flip?: boolean } {
+  const dx = to.x - from.x;
+  const dy = to.y - from.y;
+  const vertical = Math.abs(dx) < Math.abs(dy);
+  const wantRight = vertical || dx >= 0;
+  const flip = wantRight !== facesRight;
+  if (!vertical) return flip ? { vertical: false, flip: true } : { vertical: false };
+  return dy >= 0
+    ? { vertical: true, turn: 90, ...(flip ? { flip: true as const } : {}) }
+    : { vertical: true, turn: 270, ...(flip ? { flip: true as const } : {}) };
+}
+
+/** Seat a transport icon on the longest straight run, pointing the way that run goes, clear of anything already sitting there. `natural` is the icon's own size, facing right. */
 export function seatLineIcon(
   points: { x: number; y: number }[],
   natural: { width: number; height: number },
   index: number,
   count: number,
   blocked: { x: number; y: number; width: number; height: number }[] = [],
+  facesRight = true,
 ) {
-  const legs: { a: { x: number; y: number }; b: { x: number; y: number }; len: number; horizontal: boolean }[] = [];
+  const legs: { a: { x: number; y: number }; b: { x: number; y: number }; len: number }[] = [];
   for (let i = 0; i < points.length - 1; i += 1) {
     const a = points[i];
     const b = points[i + 1];
     const len = Math.hypot(b.x - a.x, b.y - a.y);
     if (len < 1) continue;
-    legs.push({ a, b, len, horizontal: Math.abs(b.x - a.x) >= Math.abs(b.y - a.y) });
+    legs.push({ a, b, len });
   }
   legs.sort((a, b) => b.len - a.len);
-  const width = natural.width;
-  const height = natural.height;
-  const gap = 14;
   const shifts = [0];
-  for (let step = 1; step <= 8; step += 1) shifts.push(step * 28, -step * 28);
-  const place = (leg: (typeof legs)[number], side: number, shift: number) => {
-    const span = count * (leg.horizontal ? width : height) + 8 * Math.max(0, count - 1);
-    const along = leg.horizontal ? (leg.a.x + leg.b.x) / 2 : (leg.a.y + leg.b.y) / 2;
-    const origin = along - span / 2 + shift;
-    const box = leg.horizontal
-      ? { x: origin + index * (width + 8), y: side < 0 ? leg.a.y - height - gap : leg.a.y + gap, width, height }
-      : { x: side < 0 ? leg.a.x - width - gap : leg.a.x + gap, y: origin + index * (height + 8), width, height };
-    const start = leg.horizontal ? Math.min(leg.a.x, leg.b.x) : Math.min(leg.a.y, leg.b.y);
-    const end = leg.horizontal ? Math.max(leg.a.x, leg.b.x) : Math.max(leg.a.y, leg.b.y);
-    const from = leg.horizontal ? box.x : box.y;
-    const to = from + (leg.horizontal ? box.width : box.height);
-    if (from < start - 4 || to > end + 4) return null;
-    return box;
+  for (let step = 1; step <= 8; step += 1) shifts.push(step * 24, -step * 24);
+  type Seat = { x: number; y: number; width: number; height: number; turn?: QuarterTurn; flip?: boolean };
+  const place = (leg: (typeof legs)[number], shift: number): Seat => {
+    const pose = travelPose(leg.a, leg.b, facesRight);
+    const width = pose.vertical ? natural.height : natural.width;
+    const height = pose.vertical ? natural.width : natural.height;
+    const stepSize = (pose.vertical ? height : width) + 8;
+    const span = count * (pose.vertical ? height : width) + 8 * Math.max(0, count - 1);
+    const along = pose.vertical ? (leg.a.y + leg.b.y) / 2 : (leg.a.x + leg.b.x) / 2;
+    const cross = pose.vertical ? (leg.a.x + leg.b.x) / 2 : (leg.a.y + leg.b.y) / 2;
+    const start = pose.vertical ? Math.min(leg.a.y, leg.b.y) : Math.min(leg.a.x, leg.b.x);
+    const end = pose.vertical ? Math.max(leg.a.y, leg.b.y) : Math.max(leg.a.x, leg.b.x);
+    let origin = along - span / 2 + shift;
+    if (span <= end - start) origin = Math.max(start, Math.min(origin, end - span));
+    const at = origin + index * stepSize;
+    return {
+      x: pose.vertical ? cross - width / 2 : at,
+      y: pose.vertical ? at : cross - height / 2,
+      width,
+      height,
+      ...(pose.turn ? { turn: pose.turn } : {}),
+      ...(pose.flip ? { flip: true as const } : {}),
+    };
   };
-  let fallback: { x: number; y: number; width: number; height: number } | null = null;
+  let fallback: Seat | null = null;
   for (const leg of legs) {
     for (const shift of shifts) {
-      for (const side of [-1, 1]) {
-        const box = place(leg, side, shift);
-        if (!box) continue;
-        for (let step = 0; step < 10 && routeHits(points, box); step += 1) {
-          if (leg.horizontal) box.y += side * 8;
-          else box.x += side * 8;
-        }
-        if (routeHits(points, box)) continue;
-        if (!fallback) fallback = { ...box };
-        if (blocked.some((item) => boxesMeet(box, item, 8))) continue;
-        return box;
-      }
+      const box = place(leg, shift);
+      if (!fallback) fallback = box;
+      if (blocked.some((item) => boxesMeet(box, item, 6))) continue;
+      return box;
     }
   }
+  const width = natural.width;
+  const height = natural.height;
   return fallback ?? { x: points[0]?.x ?? 0, y: points[0]?.y ?? 0, width, height };
-}
-
-function routeHits(points: { x: number; y: number }[], box: { x: number; y: number; width: number; height: number }) {
-  const padded = { x: box.x - 4, y: box.y - 4, width: box.width + 8, height: box.height + 8 };
-  for (let i = 0; i < points.length - 1; i += 1) {
-    if (segmentInside(points[i], points[i + 1], padded)) return true;
-  }
-  return false;
 }
 
 /** Draw the stroke in pieces so it stops at a symbol instead of cutting through it. */

@@ -363,7 +363,7 @@ function settleImportedLayout(doc: MifaDocument): MifaDocument {
   const placed = nodes.filter((node) => doc.positions[node.id]).length;
   const sketch = placed > 0 && placed * 2 < nodes.length;
   const generated = sketch || placed === 0;
-  const next = sketch ? { ...doc, positions: {}, bends: {}, icons: {} } : doc;
+  const next = sketch ? { ...doc, positions: {}, bends: {}, icons: {}, strokes: {} } : doc;
   const framed = next.canvas ? fitSheetPage(next) : frameSheet(next);
   return generated ? labelBuildings(framed) : framed;
 }
