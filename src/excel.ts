@@ -365,7 +365,26 @@ function settleImportedLayout(doc: MifaDocument): MifaDocument {
   const generated = sketch || placed === 0;
   const next = sketch ? { ...doc, positions: {}, bends: {}, icons: {}, strokes: {} } : doc;
   const framed = next.canvas ? fitSheetPage(next) : frameSheet(next);
-  return generated ? labelBuildings(framed) : framed;
+  const ready = generated ? { ...framed, generated: true as const } : framed;
+  return generated ? labelBuildings(ready) : framed;
+}
+
+/** Lay the same flows out again. The next recipe keeps the colors, vehicles, and separate lines, and changes the arrangement. */
+export function regenerateLayout(doc: MifaDocument): MifaDocument {
+  const halls = new Set(doc.flows.map((flow) => flow.building.trim()).filter(Boolean));
+  const marks = (doc.marks ?? []).filter((mark) => !(mark.shape === "text" && halls.has(mark.name.trim())));
+  const cleared: MifaDocument = {
+    ...doc,
+    positions: {},
+    bends: {},
+    icons: {},
+    strokes: {},
+    marks,
+    layoutVariant: ((doc.layoutVariant ?? 0) + 1) % 6,
+    generated: true,
+  };
+  const framed = cleared.canvas ? fitSheetPage(cleared) : frameSheet(cleared);
+  return labelBuildings(framed);
 }
 
 /** Write each hall name above the symbols that belong only to it. */

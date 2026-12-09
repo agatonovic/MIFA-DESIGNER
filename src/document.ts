@@ -216,6 +216,10 @@ export type MifaDocument = {
   canvas?: SheetBox;
   /** Symbols that move and select as one. A double-click reaches one member. */
   groups?: PieceGroup[];
+  /** Which of the layout recipes arranged this sheet. Omitted is the first recipe. */
+  layoutVariant?: number;
+  /** The register was laid out by the importer, so it can be laid out again. */
+  generated?: boolean;
 };
 
 export type PieceGroup = { id: string; members: string[] };
@@ -1255,6 +1259,26 @@ function ensureNode(nodes: Map<string, DraftNode>, kind: NodeKind, key: string, 
   return id;
 }
 
+/** Six arrangements of the same columns, colors, and return rules. */
+export function layoutFlowOrder(flows: Flow[], variant = 0): Flow[] {
+  const recipe = ((variant % 6) + 6) % 6;
+  if (recipe !== 1 && recipe !== 5) return flows;
+  const groups: Flow[][] = [];
+  for (const flow of flows) {
+    const hall = flow.building.trim();
+    const last = groups[groups.length - 1];
+    if (last && last[0].building.trim() === hall) last.push(flow);
+    else groups.push([flow]);
+  }
+  if (recipe === 1) return groups.flatMap((group) => [...group].reverse());
+  return groups.flatMap((group) =>
+    group
+      .map((flow, index) => ({ flow, index }))
+      .sort((a, b) => Number(a.flow.packaging === "LV") - Number(b.flow.packaging === "LV") || a.index - b.index)
+      .map((item) => item.flow),
+  );
+}
+
 function ensureEdge(edges: Map<string, DraftEdge>, from: string, to: string, kind: FlowKind, label: string, flowId: string, pack: Flow["packaging"]) {
   if (!from || !to || from === to) return;
   const split = kind === "information" ? "" : pack === "LV" ? "LV" : "SB";
@@ -1351,12 +1375,15 @@ export function buildSheet(doc: MifaDocument): Sheet {
   const flowNodes = [...nodes.values()].filter(
     (node) => node.kind !== "it" && node.kind !== "line" && node.kind !== "empties" && node.kind !== "emptiesDock",
   );
-  const flowIndex = new Map(doc.flows.map((flow, index) => [flow.id, index]));
+  const variant = ((doc.layoutVariant ?? 0) % 6 + 6) % 6;
+  const ordered = layoutFlowOrder(doc.flows, variant);
+  const flowIndex = new Map(ordered.map((flow, index) => [flow.id, index]));
   const rowsOf = (node: DraftNode) => [...node.flowIds].map((id) => flowIndex.get(id) ?? 0).sort((a, b) => a - b);
   const columns = [0, 1, 2, 3, 4].filter((column) => flowNodes.some((node) => COLUMN[node.kind] === column));
   const columnX = new Map<number, number>();
   let cursorX = 56;
-  const COLUMN_GAP = 280;
+  const COLUMN_GAP = variant === 3 ? 400 : 280;
+  const lineLead = variant === 3 ? 280 : 200;
   for (const column of columns) {
     columnX.set(column, cursorX);
     const width = Math.max(
@@ -1364,12 +1391,14 @@ export function buildSheet(doc: MifaDocument): Sheet {
     );
     cursorX += width + COLUMN_GAP;
   }
-  const rank: Partial<Record<NodeKind, number>> = { kitting: 0, sequencing: 1 };
+  const rank: Partial<Record<NodeKind, number>> = variant === 2 ? { sequencing: 0, kitting: 1 } : { kitting: 0, sequencing: 1 };
   const byKind = (a: DraftNode, b: DraftNode) => (rank[a.kind] ?? 2) - (rank[b.kind] ?? 2) || a.label.localeCompare(b.label);
-  const rowCount = doc.flows.length;
+  const rowBand = (rows: number[]) => (variant === 4 ? rows[0] ?? 0 : rows[Math.floor((rows.length - 1) / 2)] ?? 0);
+  const rowNext = (rows: number[]) => (variant === 4 ? rows[0] ?? 0 : rows[Math.floor(rows.length / 2)] ?? rowBand(rows));
+  const rowCount = ordered.length;
   const rowHeight = Array.from({ length: rowCount }, () => 0);
   for (let index = 0; index < rowCount; index += 1) {
-    const flow = doc.flows[index];
+    const flow = ordered[index];
     for (const column of columns) {
       const group = flowNodes
         .filter((node) => node.flowIds.has(flow.id) && rowsOf(node).length === 1 && COLUMN[node.kind] === column)
@@ -1393,16 +1422,16 @@ export function buildSheet(doc: MifaDocument): Sheet {
   const stackHeight = (group: { nodes: DraftNode[] }) =>
     group.nodes.reduce((sum, node, index) => sum + boxSize(doc, node.id, KIND_SYMBOL[node.kind]).height + (index ? GAP : 0), 0);
   for (const group of sharedGroups) {
-    const anchor = group.rows[Math.floor((group.rows.length - 1) / 2)] ?? 0;
-    const next = group.rows[Math.floor(group.rows.length / 2)] ?? anchor;
+    const anchor = rowBand(group.rows);
+    const next = rowNext(group.rows);
     if (anchor === next) rowHeight[anchor] = Math.max(rowHeight[anchor], stackHeight(group));
   }
   const ROW_GUTTER = 120;
   const gapAfter = (index: number) => {
     let gap = 0;
     for (const group of sharedGroups) {
-      const anchor = group.rows[Math.floor((group.rows.length - 1) / 2)] ?? 0;
-      const next = group.rows[Math.floor(group.rows.length / 2)] ?? anchor;
+      const anchor = rowBand(group.rows);
+      const next = rowNext(group.rows);
       if (anchor === index && next === index + 1) gap = Math.max(gap, Math.max(ROW_GUTTER, stackHeight(group) + 32));
     }
     return gap;
@@ -1412,8 +1441,8 @@ export function buildSheet(doc: MifaDocument): Sheet {
   for (let index = 0; index < rowCount; index += 1) {
     rowTop[index] = rowCursor;
     const between = Math.max(rowHeight[index] > 0 ? ROW_GUTTER : 0, gapAfter(index));
-    const hall = text(doc.flows[index]?.building ?? "");
-    const nextHall = text(doc.flows[index + 1]?.building ?? "");
+    const hall = text(ordered[index]?.building ?? "");
+    const nextHall = text(ordered[index + 1]?.building ?? "");
     const hallGap = hall && nextHall && hall !== nextHall ? 80 : 0;
     rowCursor += rowHeight[index] + between + hallGap;
   }
@@ -1440,7 +1469,7 @@ export function buildSheet(doc: MifaDocument): Sheet {
     placed.set(node.id, { x: saved.x, y: saved.y, width: size.width, height: size.height });
   }
   for (let index = 0; index < rowCount; index += 1) {
-    const flow = doc.flows[index];
+    const flow = ordered[index];
     for (const column of columns) {
       const group = flowNodes
         .filter((node) => node.flowIds.has(flow.id) && rowsOf(node).length === 1 && COLUMN[node.kind] === column && !savedPlace(doc, node.id) && !placed.has(node.id))
@@ -1454,8 +1483,8 @@ export function buildSheet(doc: MifaDocument): Sheet {
     }
   }
   for (const group of sharedGroups) {
-    const anchor = group.rows[Math.floor((group.rows.length - 1) / 2)] ?? 0;
-    const next = group.rows[Math.floor(group.rows.length / 2)] ?? anchor;
+    const anchor = rowBand(group.rows);
+    const next = rowNext(group.rows);
     const height = stackHeight(group);
     let y =
       anchor === next
@@ -1485,7 +1514,7 @@ export function buildSheet(doc: MifaDocument): Sheet {
     const height = saved?.height ?? lineSpan;
     const pos = savedPlace(doc, node.id);
     placed.set(node.id, {
-      x: pos?.x ?? contentRight + 200,
+      x: pos?.x ?? contentRight + lineLead,
       y: pos?.y ?? contentTop + index * (height + 24),
       width,
       height,
@@ -1504,7 +1533,8 @@ export function buildSheet(doc: MifaDocument): Sheet {
   const docks = returns.filter((node) => node.kind === "emptiesDock");
   const HOP = 40;
   const GROUP_GAP = 80;
-  const returnRight = (lineAnchor?.x ?? contentRight + 200) - 32;
+  const returnRight = (lineAnchor?.x ?? contentRight + lineLead) - 32;
+  const docksRight = variant === 5;
   const docksByStore = new Map<string, DraftNode[]>();
   for (const edge of edges.values()) {
     if (edge.kind !== "empty") continue;
@@ -1541,11 +1571,12 @@ export function buildSheet(doc: MifaDocument): Sheet {
       bandHeight = 0;
     }
     let dockY = returnY;
+    const dockX = docksRight ? cursor + storeSize.width + HOP : cursor;
     for (const dock of mine) {
-      const size = parkReturn(dock, cursor, dockY);
+      const size = parkReturn(dock, dockX, dockY);
       dockY += size.height + 16;
     }
-    parkReturn(store, cursor + (mine.length ? dockWidth + HOP : 0), returnY);
+    parkReturn(store, docksRight || !mine.length ? cursor : cursor + dockWidth + HOP, returnY);
     cursor += span + GROUP_GAP;
     bandHeight = Math.max(bandHeight, height);
   }
@@ -1584,6 +1615,11 @@ export function buildSheet(doc: MifaDocument): Sheet {
 
   const page = sheetBox(doc);
   return { nodes: sheetNodes, edges: sheetEdges, x: page.x, y: page.y, width: page.width, height: page.height };
+}
+
+/** A symbol or line stays while any of its flows is still shown. */
+export function everyFlowHidden(flowIds: readonly string[], hidden: Readonly<Record<string, true>>): boolean {
+  return flowIds.length > 0 && flowIds.every((id) => hidden[id]);
 }
 
 export function pathForFlows(sheet: Sheet, flowIds: Iterable<string>) {
@@ -3616,7 +3652,14 @@ export function parseMifaDocument(value: unknown): MifaDocument | null {
     fixed: readLocks(doc.fixed),
     ...(readCanvas(doc.canvas) ? { canvas: readCanvas(doc.canvas) } : {}),
     ...(readGroups(doc.groups) ? { groups: readGroups(doc.groups) } : {}),
+    ...(readLayoutVariant(doc.layoutVariant) !== undefined ? { layoutVariant: readLayoutVariant(doc.layoutVariant) } : {}),
+    ...(doc.generated === true ? { generated: true } : {}),
   });
+}
+
+function readLayoutVariant(value: unknown): number | undefined {
+  if (typeof value !== "number" || !Number.isFinite(value) || value < 0) return undefined;
+  return Math.floor(value) % 6;
 }
 
 function readGroups(value: unknown): PieceGroup[] | undefined {

@@ -72,6 +72,7 @@ import {
   containerOf,
   orderedIds,
   setLayerLock,
+  everyFlowHidden,
   previewPath,
   quarterBox,
   resizeSheet,
@@ -108,7 +109,7 @@ import {
   type TextFace,
   type TextRun,
 } from "./document";
-import { downloadWorkbook, FLOW_COLUMNS, FLOW_GROUPS, readWorkbook } from "./excel";
+import { downloadWorkbook, FLOW_COLUMNS, FLOW_GROUPS, readWorkbook, regenerateLayout } from "./excel";
 import { openSharedLocation, publishShortLink, readShareFile, shareFileText, shareParams } from "./share";
 import { TEAM, loadTeamLibrary, saveTeamLibrary } from "./team-library";
 import type { LibraryItem } from "./library";
@@ -2271,7 +2272,7 @@ export function MifaDesigner() {
     while (current && !seen.has(current)) {
       if (hidden[current]) return true;
       const node = nodeById.get(current);
-      if (node?.flowIds.some((flowId) => hidden[flowId])) return true;
+      if (node && everyFlowHidden(node.flowIds, hidden)) return true;
       seen.add(current);
       current = layerParent.get(current);
     }
@@ -2282,7 +2283,7 @@ export function MifaDesigner() {
     if (hidden[id]) return true;
     const edge = edgeById.get(id);
     if (!edge) return false;
-    if (edge.flowIds.some((flowId) => hidden[flowId])) return true;
+    if (everyFlowHidden(edge.flowIds, hidden)) return true;
     return layerHidden(edge.from) || layerHidden(edge.to);
   }
   function toggleHidden(ids: string[]) {
@@ -2987,6 +2988,21 @@ export function MifaDesigner() {
           )}
         </nav>
         {notice && !notice.startsWith("Saved ") ? <p className="truncate text-[12px] text-[#5f6368]">{notice}</p> : null}
+        {doc.generated || (doc.flows.length > 0 && Object.keys(doc.positions).length * 2 < sheet.nodes.length) ? (
+          <button
+            type="button"
+            className="mr-1 flex h-8 items-center rounded-md px-2 text-[13px] font-medium text-[#1b4f9c] hover:bg-[#e8f0fe]"
+            title="Lay this sheet out again. Undo restores this arrangement."
+            onClick={() => {
+              setHistory((current) => commitHistory(current, regenerateLayout(current.present)));
+              setSelectedNodeId(null);
+              setSelectedEdgeId(null);
+              setGroup([]);
+            }}
+          >
+            Lay out again
+          </button>
+        ) : null}
         <Button variant="ghost" size="icon-sm" aria-label="Undo" title="Undo (⌘Z)" disabled={!history.past.length} onClick={undo}>
           <Undo2 />
         </Button>
@@ -3097,8 +3113,8 @@ export function MifaDesigner() {
       {archiveOpen || mode === "design" ? (
       <div className="relative flex h-full shrink-0" style={{ width: (archiveOpen ? sidebarWidth : 0) + (mode === "design" ? 64 : 0) }}>
       {archiveOpen ? (
-        <div ref={sidebarRef} aria-label="Folders and layers" className="relative flex h-full min-h-0 shrink-0 flex-col overflow-hidden border-r border-[#d0d7de] bg-white pb-11" style={{ width: sidebarWidth }}>
-          <div className="flex min-h-0 flex-col" style={mode === "design" ? { height: foldersHeight, maxHeight: "calc(100% - 140px)" } : { flex: 1 }}>
+        <div ref={sidebarRef} aria-label={mode === "preview" ? "Folders and flows" : "Folders and layers"} className="relative flex h-full min-h-0 shrink-0 flex-col overflow-hidden border-r border-[#d0d7de] bg-white pb-11" style={{ width: sidebarWidth }}>
+          <div className="flex min-h-0 flex-col" style={mode === "design" || doc.flows.length ? { height: foldersHeight, maxHeight: "calc(100% - 140px)" } : { flex: 1 }}>
             <ArchivePanel
               archive={archive}
               browseFolderId={browseFolderId && findArchiveFolder(archive, browseFolderId) ? browseFolderId : archive.openFolderId}
@@ -3114,12 +3130,12 @@ export function MifaDesigner() {
               reveal={sidebarReveal}
             />
           </div>
-          {mode === "design" ? (
+          {mode === "design" || doc.flows.length > 0 ? (
             <>
               <div
                 role="separator"
                 aria-orientation="horizontal"
-                aria-label="Resize folders and layers"
+                aria-label={mode === "preview" ? "Resize folders and flows" : "Resize folders and layers"}
                 className="flex h-2 shrink-0 cursor-row-resize items-center hover:bg-[#e8f0fe]"
                 onPointerDown={(event) => {
                   const handle = event.currentTarget;
@@ -3139,6 +3155,24 @@ export function MifaDesigner() {
                 <div className="h-px w-full bg-[#d0d7de]" />
               </div>
               <div className="flex min-h-[120px] min-w-0 flex-1 flex-col">
+                {mode === "preview" ? (
+                  <FlowPanel
+                    flows={doc.flows}
+                    hidden={hidden}
+                    pinned={pinned?.flowIds ?? []}
+                    onToggle={(id) => toggleHidden([id])}
+                    onShow={(flow) => {
+                      setHidden((current) => {
+                        if (!current[flow.id]) return current;
+                        const next = { ...current };
+                        delete next[flow.id];
+                        return next;
+                      });
+                      const node = sheet.nodes.find((item) => item.flowIds.includes(flow.id));
+                      if (node) showFlow({ id: node.id, label: node.label, flowIds: node.flowIds }, true);
+                    }}
+                  />
+                ) : (
                 <LayerPanel
                   sections={layerSections}
                   selected={group.length ? group : selectedNodeId ? [selectedNodeId] : []}
@@ -3160,6 +3194,7 @@ export function MifaDesigner() {
                   }}
                   onLock={(id) => toggleLayerLock([id])}
                 />
+                )}
               </div>
             </>
           ) : null}
@@ -4413,6 +4448,51 @@ function buildLayerSections(
   const loose = frontFirst(boxes.map((box) => box.id).filter((id) => !claimed.has(id) && !parent.has(id)));
   if (loose.length) sections.push({ id: "sheet", title: "On the sheet", rows: loose.map(tree) });
   return sections;
+}
+
+function FlowPanel({
+  flows,
+  hidden,
+  pinned,
+  onToggle,
+  onShow,
+}: {
+  flows: Flow[];
+  hidden: Record<string, true>;
+  pinned: string[];
+  onToggle: (id: string) => void;
+  onShow: (flow: Flow) => void;
+}) {
+  const concealed = flows.filter((flow) => hidden[flow.id]).length;
+  return (
+    <div className="flex h-full min-h-0 flex-col">
+      <div className="flex h-9 shrink-0 items-center justify-between border-b border-[#d0d7de] px-3">
+        <p className="text-[11px] font-semibold tracking-wide text-[#5f6368] uppercase">Flows</p>
+        {concealed ? (
+          <button type="button" className="text-[12px] font-medium text-[#1b4f9c] hover:underline" onClick={() => flows.forEach((flow) => hidden[flow.id] && onToggle(flow.id))}>
+            Show all
+          </button>
+        ) : null}
+      </div>
+      <div className="min-h-0 flex-1 overflow-auto py-1">
+        {flows.map((flow) => {
+          const title = flowTitle(flow);
+          const off = Boolean(hidden[flow.id]);
+          const on = pinned.includes(flow.id);
+          return (
+            <div key={flow.id} className={cn("group flex items-center pr-1", on ? "bg-[#e8f0fe]" : "hover:bg-[#f4f6f8]", off && "opacity-45")}>
+              <button type="button" className={cn("min-w-0 flex-1 truncate py-1.5 pl-3 text-left text-[13px]", on && "font-medium text-[#174ea6]")} onClick={() => onShow(flow)}>
+                {title}
+              </button>
+              <button type="button" aria-label={off ? `Show ${title}` : `Hide ${title}`} aria-pressed={off} className="flex size-6 shrink-0 items-center justify-center rounded text-[#5f6368] hover:text-[#202124]" onClick={() => onToggle(flow.id)}>
+                {off ? <EyeOff className="size-3.5" /> : <Eye className="size-3.5" />}
+              </button>
+            </div>
+          );
+        })}
+      </div>
+    </div>
+  );
 }
 
 function LayerPanel({

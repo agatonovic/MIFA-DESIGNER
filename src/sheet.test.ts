@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { connectSymbols, linkNodes, matchPlacedSize, omitSymbols, placeSymbol } from "./canvas";
 import { groupPieces, pieceGroup, pruneGroups, ungroupPieces } from "./document";
-import { addLineCorner, arrange, arrivalFans, arrowOnScreen, arrowSeat, arrowTowardScreen, cornerArrowHeads, bendFromCorner, bendFromMove, bindFlowLine, bindFlowSymbol, bindTarget, blankFlow, buildSheet, canonicalizeSequencers, centerPortsOnMove, dragLineCorner, edgeRoute, flowInk, packInk, routeBetweenSides, routeToward, pinOpenRoutes, emptyDocument, exampleDocument, fieldForConnection, fieldForNode, boxForPercent, clampFont, flowStory, lockToCenter, movePlaced, nestHosts, nextQuarter, paintLayers, orderedIds, containerOf, lineMarkBox, marqueeHits, setLayerLock, symbolPercent, parseMifaDocument, replacedMark, alignBoxes, nudgeLine, pathForFlows, previewPath, mergeMiddleRuns, pathSkipping, previewVisible, quarterBox, removeLineCorner, placeTextFrame, rangeBold, resizeBox, resizeMembers, resizeSheet, runsText, scaleTextRange, styleTextRange, textFrameSize, textRuns, scaledBox, pasteOrigin, pasteShift, straightMove, unionBox, scaledSymbol, seatLineIcon, divideTrunks, slideLineEnd, straightenConnection, strokeAround, unlockNodes, type SheetNode } from "./document";
-import { documentToWorkbook, workbookToDocument } from "./excel";
+import { addLineCorner, arrange, arrivalFans, arrowOnScreen, arrowSeat, arrowTowardScreen, cornerArrowHeads, bendFromCorner, bendFromMove, bindFlowLine, bindFlowSymbol, bindTarget, blankFlow, buildSheet, canonicalizeSequencers, centerPortsOnMove, dragLineCorner, edgeRoute, flowInk, packInk, routeBetweenSides, routeToward, pinOpenRoutes, emptyDocument, exampleDocument, fieldForConnection, fieldForNode, boxForPercent, clampFont, flowStory, lockToCenter, movePlaced, nestHosts, nextQuarter, paintLayers, orderedIds, containerOf, lineMarkBox, marqueeHits, setLayerLock, symbolPercent, parseMifaDocument, replacedMark, alignBoxes, nudgeLine, pathForFlows, previewPath, mergeMiddleRuns, pathSkipping, previewVisible, quarterBox, removeLineCorner, placeTextFrame, rangeBold, resizeBox, resizeMembers, resizeSheet, runsText, scaleTextRange, styleTextRange, textFrameSize, textRuns, scaledBox, pasteOrigin, pasteShift, straightMove, unionBox, scaledSymbol, seatLineIcon, divideTrunks, everyFlowHidden, slideLineEnd, straightenConnection, strokeAround, unlockNodes, type SheetNode } from "./document";
+import { documentToWorkbook, regenerateLayout, workbookToDocument } from "./excel";
 import { ART_BY_ID, SYMBOL_ART, artBounds, artBox, artFacesRight, forkliftWheel, iconArtBox, loadedTransport, transportArtwork } from "./symbol-art";
 import { familyDrawings, iconDrawing, libraryDrawings, symbolFamily, SYMBOL_FAMILIES } from "./symbol-variations";
 import { BATCH_COLORS, carriedCellStroke, placeArtPath, productionLineMetrics, SEQUENCE_COLORS } from "./symbol-shape";
@@ -2032,6 +2032,40 @@ describe("a new symbol copies the size already on the sheet", () => {
       { width: 210, height: 96 },
       { width: 210, height: 96 },
     ]);
+  });
+});
+
+describe("preview flows and another layout", () => {
+  it("keeps a symbol that still belongs to a visible flow", () => {
+    expect(everyFlowHidden(["f-lv", "f-sb"], { "f-lv": true })).toBe(false);
+    expect(everyFlowHidden(["f-lv"], { "f-lv": true })).toBe(true);
+    expect(everyFlowHidden([], { "f-lv": true })).toBe(false);
+  });
+
+  it("lays the same flows out again and can return to the first arrangement", () => {
+    const doc = exampleDocument();
+    const first = buildSheet(doc);
+    const kit = first.nodes.find((node) => node.kind === "kitting")!;
+    const again = regenerateLayout(doc);
+    expect(again.layoutVariant).toBe(1);
+    expect(again.generated).toBe(true);
+    expect(again.positions).toEqual({});
+    const moved = buildSheet(again).nodes.find((node) => node.id === kit.id)!;
+    expect(moved.y).not.toBe(kit.y);
+    const restored = buildSheet({ ...again, layoutVariant: 0 });
+    expect(restored.nodes.find((node) => node.id === kit.id)!.y).toBe(kit.y);
+    const wider = buildSheet(regenerateLayout(regenerateLayout(again)));
+    const line = wider.nodes.find((node) => node.kind === "line")!;
+    const baseLine = first.nodes.find((node) => node.kind === "line")!;
+    expect(line.x).toBeGreaterThan(baseLine.x);
+    const docksRight = buildSheet({ ...doc, layoutVariant: 5 });
+    const dock = docksRight.nodes.find((node) => node.kind === "emptiesDock")!;
+    const store = docksRight.nodes.find((node) => node.kind === "empties" && docksRight.edges.some((edge) => edge.from === node.id && edge.to === dock.id));
+    expect(store).toBeTruthy();
+    expect(dock.x).toBeGreaterThan(store!.x);
+    const kept = parseMifaDocument({ ...again, layoutVariant: 4, generated: true });
+    expect(kept?.layoutVariant).toBe(4);
+    expect(kept?.generated).toBe(true);
   });
 });
 
